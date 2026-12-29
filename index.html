@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101b18">
+    <meta name="description" content="Catch jade fireflies in a moonlit imperial garden.">
+    <title>Jade Stroboscope</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="game.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell" aria-label="Jade Stroboscope game">
+      <canvas id="garden" aria-label="A moonlit imperial garden filled with fireflies"></canvas>
+
+      <header class="masthead" aria-label="Game title">
+        <span class="seal" aria-hidden="true">J</span>
+        <span>THE JADE COURT <i></i> NIGHT GARDEN</span>
+      </header>
+
+      <section class="title-screen" id="title-screen" aria-labelledby="game-title">
+        <p class="eyebrow"><span></span> A MOONLIT GARDEN GAME <span></span></p>
+        <h1 id="game-title">Jade <em>Stroboscope</em></h1>
+        <p class="intro">The garden is waking. Gather its wandering lights<br class="desktop-break"> before the last bell of the night.</p>
+        <button class="start-button" id="start-button" type="button">
+          <span>Begin the night</span><span class="button-arrow" aria-hidden="true">↗</span>
+        </button>
+        <p class="how-to"><span class="mouse-icon" aria-hidden="true"></span> TAP OR CLICK THE FIREFLIES TO GATHER THEM</p>
+      </section>
+
+      <section class="game-hud" id="game-hud" aria-label="Game status" hidden>
+        <div class="hud-stat"><span class="hud-label">GATHERED</span><strong id="score">00</strong></div>
+        <div class="timer-wrap">
+          <span class="hud-label">UNTIL FIRST LIGHT</span>
+          <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
+        </div>
+        <div class="hud-stat hud-time"><span class="hud-label">TIME</span><strong id="time">45</strong></div>
+      </section>
+
+      <section class="end-screen" id="end-screen" aria-labelledby="end-title" hidden>
+        <p class="eyebrow"><span></span> THE NIGHT IS COMPLETE <span></span></p>
+        <h2 id="end-title">A garden <em>remembered.</em></h2>
+        <p class="intro">You gathered <strong id="final-score">0</strong> little lights.</p>
+        <button class="start-button" id="play-again-button" type="button">
+          <span>Wander again</span><span class="button-arrow" aria-hidden="true">↗</span>
+        </button>
+      </section>
+
+      <footer class="footer-note"><span>月</span> THE IMPERIAL TERRACE <i></i> EST. UNDER THE MOON</footer>
+      <p class="sr-only" id="game-announcement" aria-live="polite"></p>
+    </main>
+  </body>
+</html>
