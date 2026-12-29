@@ -114,6 +114,23 @@
   const normalizeAngle = angle => (angle % 360 + 360) % 360;
   const angleDistance = (first, second) => Math.abs(((first - second + 540) % 360) - 180);
 
+  function isGearGapOpen(gear) {
+    return gear.frozenTime > 0 && gear.gapTime > 0;
+  }
+
+  function isPlayerInGearPassage(gear, x, y, playerSize) {
+    if (!isGearGapOpen(gear)) return false;
+    const dx = x - gear.x * width;
+    const dy = y - gear.y * height;
+    if (Math.hypot(dx, dy) <= playerSize) return true;
+    const angle = normalizeAngle(Math.atan2(dy, dx) * 180 / Math.PI + 90);
+    const oppositeGapAngle = normalizeAngle(gear.gapAngle + 180);
+    return Math.min(
+      angleDistance(angle, gear.gapAngle),
+      angleDistance(angle, oppositeGapAngle)
+    ) <= gear.gapWidth / 2;
+  }
+
   function resize() {
     const bounds = canvas.getBoundingClientRect();
     pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -223,9 +240,9 @@
       const selectedLabel = node.id === selectedNodeId ? ", selected" : "";
       return `${node.label} ${stateLabel}, aim ${shutter.targetAngle} degrees${selectedLabel}`;
     });
-    const gapStates = runtime.gears
-      .filter(gear => gear.gapTime > 0)
-      .map(gear => `${gear.label} frozen, safe boarding gap open`);
+    const gapStates = runtime.gears.map(gear =>
+      `${gear.label} gap ${isGearGapOpen(gear) ? "open, cross now" : "locked"}`
+    );
     const deviceStates = [...nodeStates, ...gapStates].join("; ");
     canvas.setAttribute(
       "aria-label",
@@ -445,17 +462,13 @@
     y = Math.min(maxY, Math.max(minY, y));
     const scale = deviceScale();
     const obstacles = [
-      ...runtime.gears.map(gear => {
-        const centerX = gear.x * width;
-        const centerY = gear.y * height;
-        const angle = normalizeAngle(Math.atan2(y - centerY, x - centerX) * 180 / Math.PI + 90);
-        const inGap = gear.gapTime > 0 && angleDistance(angle, gear.gapAngle) <= gear.gapWidth / 2;
-        return {
-          x: centerX,
-          y: centerY,
-          radius: gear.radius * scale * (inGap ? .66 : 1)
-        };
-      }),
+      ...runtime.gears
+        .filter(gear => !isPlayerInGearPassage(gear, x, y, playerSize))
+        .map(gear => ({
+          x: gear.x * width,
+          y: gear.y * height,
+          radius: gear.radius * scale
+        })),
       ...runtime.shutters.map(shutter => ({
         x: shutter.x * width,
         y: shutter.y * height,
@@ -914,6 +927,8 @@
     const y = gear.y * height;
     const radius = gear.radius * deviceScale();
     const aligned = angleDistance(gear.angle, gear.targetAngle) < 1;
+    const gapOpen = isGearGapOpen(gear);
+    const gapHalf = gear.gapWidth * Math.PI / 360;
 
     ctx.save();
     ctx.translate(x, y);
@@ -942,34 +957,6 @@
     }
     ctx.restore();
 
-    if (gear.gapTime > 0) {
-      const gapHalf = gear.gapWidth * Math.PI / 360;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate((gear.gapAngle - 90) * Math.PI / 180);
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.arc(0, 0, radius * 1.08, -gapHalf, gapHalf);
-      ctx.closePath();
-      ctx.fillStyle = "rgba(22, 34, 28, .98)";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(190, 231, 167, .95)";
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(-gapHalf) * radius * .59, Math.sin(-gapHalf) * radius * .59);
-      ctx.lineTo(Math.cos(-gapHalf) * radius * 1.08, Math.sin(-gapHalf) * radius * 1.08);
-      ctx.moveTo(Math.cos(gapHalf) * radius * .59, Math.sin(gapHalf) * radius * .59);
-      ctx.lineTo(Math.cos(gapHalf) * radius * 1.08, Math.sin(gapHalf) * radius * 1.08);
-      ctx.stroke();
-      ctx.restore();
-
-      ctx.beginPath();
-      ctx.arc(x, y, radius * 1.38, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(190, 231, 167, .78)";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-    }
-
     ctx.save();
     ctx.translate(x, y);
     ctx.beginPath();
@@ -996,15 +983,49 @@
     ctx.fill();
     ctx.restore();
 
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate((gear.gapAngle - 90) * Math.PI / 180);
+    for (const side of [0, Math.PI]) {
+      if (gapOpen) {
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius * 1.08, side - gapHalf, side + gapHalf);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(22, 34, 28, .98)";
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * 1.08, side - gapHalf, side + gapHalf);
+      ctx.strokeStyle = gapOpen ? "rgba(190, 231, 167, .95)" : "rgba(228, 199, 126, .78)";
+      ctx.lineWidth = gapOpen ? 1.8 : 1.4;
+      ctx.stroke();
+      for (const edge of [side - gapHalf, side + gapHalf]) {
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(edge) * radius * .58, Math.sin(edge) * radius * .58);
+        ctx.lineTo(Math.cos(edge) * radius * 1.08, Math.sin(edge) * radius * 1.08);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
     drawTargetIndicator(gear);
     drawDeviceLabel(gear, y + radius + 16 * deviceScale());
-    if (gear.gapTime > 0) {
-      ctx.fillStyle = "#cde0b0";
-      ctx.font = `600 ${Math.max(7, 8 * deviceScale())}px "Segoe UI", sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText("SAFE GAP", x, y + radius + 25 * deviceScale());
-    }
+    const gapLabel = gapOpen ? "CROSS NOW" : "GAP LOCKED";
+    ctx.font = `700 ${Math.max(7, 8 * deviceScale())}px "Segoe UI", sans-serif`;
+    const badgeWidth = ctx.measureText(gapLabel).width + 10 * deviceScale();
+    const badgeHeight = Math.max(12, 16 * deviceScale());
+    const badgeY = y + radius + 30 * deviceScale();
+    ctx.fillStyle = "rgba(16, 25, 21, .94)";
+    ctx.fillRect(x - badgeWidth / 2, badgeY - badgeHeight / 2, badgeWidth, badgeHeight);
+    ctx.strokeStyle = gapOpen ? "rgba(190, 231, 167, .9)" : "rgba(228, 199, 126, .75)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - badgeWidth / 2, badgeY - badgeHeight / 2, badgeWidth, badgeHeight);
+    ctx.fillStyle = gapOpen ? "#cde0b0" : "#e4c77e";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(gapLabel, x, badgeY);
   }
 
   function drawShutter(shutter) {
