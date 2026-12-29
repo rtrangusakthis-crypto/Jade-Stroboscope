@@ -26,9 +26,9 @@
       timerSeconds: 95,
       score: { completion: 500, timeBonusPerSecond: 8, movePenalty: 5 },
       gears: [
-        { id: "gear-a", label: "GEAR I", x: .32, y: .49, radius: 34, teeth: 12, startAngle: 30, targetAngle: 120 },
-        { id: "gear-b", label: "GEAR II", x: .5, y: .49, radius: 37, teeth: 14, startAngle: 300, targetAngle: 60 },
-        { id: "gear-c", label: "GEAR III", x: .68, y: .49, radius: 34, teeth: 12, startAngle: 210, targetAngle: 300 }
+        { id: "gear-a", label: "GEAR I", x: .32, y: .49, radius: 34, teeth: 12, spinSpeed: 390, startAngle: 30, targetAngle: 120 },
+        { id: "gear-b", label: "GEAR II", x: .5, y: .49, radius: 37, teeth: 14, spinSpeed: -330, startAngle: 300, targetAngle: 60 },
+        { id: "gear-c", label: "GEAR III", x: .68, y: .49, radius: 34, teeth: 12, spinSpeed: 450, startAngle: 210, targetAngle: 300 }
       ],
       shutterDiscs: [
         { id: "shutter-a", label: "SHUTTER I", nodeId: "strobe-a", x: .4, y: .67, radius: 26, blades: 3, startAngle: 0, targetAngle: 120 },
@@ -56,9 +56,9 @@
       timerSeconds: 80,
       score: { completion: 900, timeBonusPerSecond: 12, movePenalty: 8 },
       gears: [
-        { id: "gear-a", label: "GEAR I", x: .3, y: .47, radius: 34, teeth: 12, startAngle: 270, targetAngle: 60 },
-        { id: "gear-b", label: "GEAR II", x: .5, y: .47, radius: 39, teeth: 16, startAngle: 60, targetAngle: 150 },
-        { id: "gear-c", label: "GEAR III", x: .7, y: .47, radius: 34, teeth: 12, startAngle: 330, targetAngle: 120 }
+        { id: "gear-a", label: "GEAR I", x: .3, y: .47, radius: 34, teeth: 12, spinSpeed: -480, startAngle: 270, targetAngle: 60 },
+        { id: "gear-b", label: "GEAR II", x: .5, y: .47, radius: 39, teeth: 16, spinSpeed: 540, startAngle: 60, targetAngle: 150 },
+        { id: "gear-c", label: "GEAR III", x: .7, y: .47, radius: 34, teeth: 12, spinSpeed: -420, startAngle: 330, targetAngle: 120 }
       ],
       shutterDiscs: [
         { id: "shutter-a", label: "SHUTTER I", nodeId: "strobe-a", x: .4, y: .66, radius: 27, blades: 4, startAngle: 210, targetAngle: 0 },
@@ -82,6 +82,7 @@
       fog: { density: .76, opacity: .23, drift: .038, color: "#a9c2aa" }
     }
   ];
+  const playArea = { left: .08, right: .92, top: .25, bottom: .76 };
   const motes = [];
   const movement = new Set();
   const movementKeys = {
@@ -101,7 +102,7 @@
   let state = "title";
   let stageIndex = 0;
   let activeLevel = levels[0];
-  let runtime = { gears: [], shutters: [], nodes: [] };
+  let runtime = { gears: [], shutters: [], nodes: [], targetIndicators: [] };
   let nearbyShutterId = null;
   let selectedNodeId = null;
   let score = 0;
@@ -121,6 +122,7 @@
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    constrainRuntimeDevices();
   }
 
   function showState(nextState) {
@@ -143,10 +145,12 @@
   function loadStage() {
     activeLevel = levels[stageIndex];
     runtime = {
-      gears: activeLevel.gears.map(device => ({ ...device, angle: device.startAngle })),
+      gears: activeLevel.gears.map(device => ({ ...device, angle: device.startAngle, spinAngle: 0 })),
       shutters: activeLevel.shutterDiscs.map(device => ({ ...device, angle: device.startAngle, flash: 0 })),
-      nodes: activeLevel.stroboscopeNodes.map(node => ({ ...node, flash: 0 }))
+      nodes: activeLevel.stroboscopeNodes.map(node => ({ ...node, flash: 0 })),
+      targetIndicators: activeLevel.targetIndicators.map(indicator => ({ ...indicator }))
     };
+    constrainRuntimeDevices();
     selectedNodeId = runtime.nodes.length ? runtime.nodes[0].id : null;
     remaining = activeLevel.timerSeconds;
     moves = 0;
@@ -156,6 +160,31 @@
     timerFill.style.transform = "scaleX(1)";
     scoreLabel.textContent = String(score).padStart(4, "0");
     updateAlignedCount();
+  }
+
+  function constrainDevice(device, radiusX, radiusY) {
+    const scale = deviceScale();
+    const xPadding = radiusX * scale / width;
+    const yPadding = radiusY * scale / height;
+    device.x = Math.min(playArea.right - xPadding, Math.max(playArea.left + xPadding, device.x));
+    device.y = Math.min(playArea.bottom - yPadding, Math.max(playArea.top + yPadding, device.y));
+  }
+
+  function constrainRuntimeDevices() {
+    for (const gear of runtime.gears) constrainDevice(gear, gear.radius, gear.radius);
+    for (const shutter of runtime.shutters) {
+      constrainDevice(shutter, shutter.radius * 1.27, shutter.radius * 1.27);
+    }
+    for (const node of runtime.nodes) {
+      if (node.surface === "jade-table") constrainDevice(node, 28, 19);
+    }
+    for (const indicator of runtime.targetIndicators) {
+      const device = [...runtime.gears, ...runtime.shutters].find(item => item.id === indicator.targetId);
+      if (device) {
+        indicator.x = device.x;
+        indicator.y = device.y;
+      }
+    }
   }
 
   function startGame() {
@@ -317,6 +346,9 @@
 
   function update(dt) {
     elapsed += dt;
+    for (const gear of runtime.gears) {
+      gear.spinAngle = normalizeAngle(gear.spinAngle + gear.spinSpeed * dt);
+    }
     updatePlayer(dt);
     for (const node of runtime.nodes) node.flash = Math.max(0, node.flash - dt * 1.8);
     for (const shutter of runtime.shutters) shutter.flash = Math.max(0, shutter.flash - dt * 5);
@@ -354,17 +386,70 @@
     if (Math.abs(player.vy) < .1) player.vy = 0;
 
     const radius = playerRadius();
-    const minX = radius;
-    const maxX = Math.max(minX, width - radius);
+    const minX = Math.max(radius, width * .05);
+    const maxX = Math.min(width - radius, width * .95);
     const minY = Math.min(height - radius, height * .7 + radius);
-    const maxY = Math.max(minY, height * .91 - radius);
-    const nextX = player.x * width + player.vx * dt;
-    const nextY = player.y * height + player.vy * dt;
-    player.x = Math.min(maxX, Math.max(minX, nextX)) / width;
-    player.y = Math.min(maxY, Math.max(minY, nextY)) / height;
+    const maxY = Math.max(minY, Math.min(height - radius, height * .91 - radius));
+    const position = resolvePlayerCollisions(
+      player.x * width + player.vx * dt,
+      player.y * height + player.vy * dt,
+      radius,
+      minX,
+      maxX,
+      minY,
+      maxY
+    );
+    player.x = position.x / width;
+    player.y = position.y / height;
 
     if (horizontal) player.facing = Math.sign(horizontal);
     if (Math.hypot(player.vx, player.vy) > 5) player.walkTime += dt * 12;
+  }
+
+  function resolvePlayerCollisions(x, y, playerSize, minX, maxX, minY, maxY) {
+    x = Math.min(maxX, Math.max(minX, x));
+    y = Math.min(maxY, Math.max(minY, y));
+    const scale = deviceScale();
+    const obstacles = [
+      ...runtime.gears.map(gear => ({ x: gear.x * width, y: gear.y * height, radius: gear.radius * scale })),
+      ...runtime.shutters.map(shutter => ({
+        x: shutter.x * width,
+        y: shutter.y * height,
+        radius: shutter.radius * scale * 1.27
+      })),
+      ...runtime.nodes
+        .filter(node => node.surface === "jade-table")
+        .map(node => ({ x: node.x * width, y: node.y * height, radius: 24 * scale }))
+    ];
+
+    for (let pass = 0; pass < 2; pass++) {
+      for (const obstacle of obstacles) {
+        let dx = x - obstacle.x;
+        let dy = y - obstacle.y;
+        let distance = Math.hypot(dx, dy);
+        const minimumDistance = playerSize + obstacle.radius;
+        if (distance >= minimumDistance) continue;
+        if (distance === 0) {
+          dx = 0;
+          dy = -1;
+          distance = 1;
+        }
+        const normalX = dx / distance;
+        const normalY = dy / distance;
+        x = obstacle.x + normalX * minimumDistance;
+        y = obstacle.y + normalY * minimumDistance;
+        const inwardSpeed = player.vx * normalX + player.vy * normalY;
+        if (inwardSpeed < 0) {
+          player.vx -= inwardSpeed * normalX;
+          player.vy -= inwardSpeed * normalY;
+        }
+      }
+    }
+
+    return {
+      x: Math.min(maxX, Math.max(minX, x)),
+      y: Math.min(maxY, Math.max(minY, y))
+    };
   }
 
   function drawBackground() {
@@ -748,7 +833,7 @@
   }
 
   function targetFor(device) {
-    const indicator = activeLevel.targetIndicators.find(item => item.targetId === device.id);
+    const indicator = runtime.targetIndicators.find(item => item.targetId === device.id);
     const angle = (device.targetAngle - 90) * Math.PI / 180;
     const radius = device.radius * deviceScale() + 8;
     return {
@@ -784,12 +869,11 @@
     const x = gear.x * width;
     const y = gear.y * height;
     const radius = gear.radius * deviceScale();
-    const rotation = (gear.angle - 90) * Math.PI / 180;
     const aligned = angleDistance(gear.angle, gear.targetAngle) < 1;
 
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(rotation);
+    ctx.rotate(gear.spinAngle * Math.PI / 180);
     ctx.beginPath();
     for (let i = 0; i < gear.teeth * 4; i++) {
       const toothPhase = i % 4;
@@ -806,6 +890,16 @@
     ctx.lineWidth = 2;
     ctx.fill();
     ctx.stroke();
+    for (const mark of [0, 2.15, 4.3]) {
+      ctx.beginPath();
+      ctx.arc(Math.cos(mark) * radius * .72, Math.sin(mark) * radius * .72, 2.2 * deviceScale(), 0, Math.PI * 2);
+      ctx.fillStyle = "#e7d49e";
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(x, y);
     ctx.beginPath();
     ctx.arc(0, 0, radius * .61, 0, Math.PI * 2);
     ctx.fillStyle = "#27372d";
