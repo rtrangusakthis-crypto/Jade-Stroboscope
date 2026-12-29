@@ -23,12 +23,11 @@
   const levels = [
     {
       name: "Moon Gate",
-      timerSeconds: 95,
+      timerSeconds: 120,
       score: { completion: 500, timeBonusPerSecond: 8, movePenalty: 5 },
       gears: [
-        { id: "gear-a", label: "GEAR I", x: .32, y: .49, radius: 34, teeth: 12, spinSpeed: 390, freezeDuration: 1.2, gapWidth: 76, startAngle: 30, targetAngle: 120 },
-        { id: "gear-b", label: "GEAR II", x: .5, y: .49, radius: 37, teeth: 14, spinSpeed: -330, freezeDuration: 1.2, gapWidth: 76, startAngle: 300, targetAngle: 60 },
-        { id: "gear-c", label: "GEAR III", x: .68, y: .49, radius: 34, teeth: 12, spinSpeed: 450, freezeDuration: 1.2, gapWidth: 76, startAngle: 210, targetAngle: 300 }
+        { id: "gear-a", label: "GEAR I", x: .32, y: .49, radius: 34, teeth: 12, spinSpeed: 120, freezeDuration: 2, gapWidth: 88, startAngle: 30, targetAngle: 120 },
+        { id: "gear-b", label: "GEAR II", x: .68, y: .49, radius: 34, teeth: 12, spinSpeed: -150, freezeDuration: 2, gapWidth: 88, startAngle: 210, targetAngle: 300 }
       ],
       shutterDiscs: [
         { id: "shutter-a", label: "SHUTTER I", nodeId: "strobe-a", x: .4, y: .67, radius: 26, blades: 3, startAngle: 0, targetAngle: 120 },
@@ -36,20 +35,16 @@
       ],
       stroboscopeNodes: [
         { id: "strobe-a", label: "NODE I", surface: "jade-table", x: .29, y: .67, shutterId: "shutter-a", gearId: "gear-a" },
-        { id: "strobe-b", label: "NODE II", surface: "jade-table", x: .71, y: .67, shutterId: "shutter-b", gearId: "gear-c" }
+        { id: "strobe-b", label: "NODE II", surface: "jade-table", x: .71, y: .67, shutterId: "shutter-b", gearId: "gear-b" }
       ],
       targetIndicators: [
         { targetId: "gear-a", x: .32, y: .49 },
-        { targetId: "gear-b", x: .5, y: .49 },
-        { targetId: "gear-c", x: .68, y: .49 },
+        { targetId: "gear-b", x: .68, y: .49 },
         { targetId: "shutter-a", x: .4, y: .67 },
         { targetId: "shutter-b", x: .6, y: .67 }
       ],
-      counterweightPaths: [
-        { id: "left-weight", speed: .12, points: [{ x: .2, y: .3 }, { x: .2, y: .44 }, { x: .24, y: .57 }] },
-        { id: "right-weight", speed: .16, points: [{ x: .8, y: .3 }, { x: .8, y: .43 }, { x: .76, y: .57 }] }
-      ],
-      fog: { density: .42, opacity: .14, drift: .018, color: "#b3c5a1" }
+      counterweightPaths: [],
+      fog: { density: .2, opacity: .08, drift: .009, color: "#b3c5a1" }
     },
     {
       name: "Jade Observatory",
@@ -174,6 +169,9 @@
       nodes: activeLevel.stroboscopeNodes.map(node => ({ ...node, flash: 0 })),
       targetIndicators: activeLevel.targetIndicators.map(indicator => ({ ...indicator }))
     };
+    for (const button of controls.querySelectorAll('[data-device^="gear-"]')) {
+      button.hidden = !runtime.gears.some(gear => gear.id === button.dataset.device);
+    }
     constrainRuntimeDevices();
     selectedNodeId = runtime.nodes.length ? runtime.nodes[0].id : null;
     remaining = activeLevel.timerSeconds;
@@ -224,7 +222,7 @@
     movement.clear();
     loadStage();
     showState("playing");
-    announcement.textContent = `Stage one, ${activeLevel.name}. Rotate each gear and shutter until all five gold indicators align.`;
+    announcement.textContent = `Introduction, ${activeLevel.name}. Align both gears and shutters, then flash each aligned node to freeze its linked gear and open a crossing gap.`;
   }
 
   function alignedDevices() {
@@ -385,7 +383,7 @@
     device.angle = normalizeAngle(device.angle + 30);
     moves++;
     updateAlignedCount();
-    announcement.textContent = `${device.label} ${angleDistance(device.angle, device.targetAngle) < 1 ? "aligned" : "rotated"}. ${alignedDevices().length} of 5 aligned.`;
+    announcement.textContent = `${device.label} ${angleDistance(device.angle, device.targetAngle) < 1 ? "aligned" : "rotated"}. ${alignedDevices().length} of ${runtime.gears.length + runtime.shutters.length} aligned.`;
     if (!deferCompletion && alignedDevices().length === runtime.gears.length + runtime.shutters.length) finishStage();
   }
 

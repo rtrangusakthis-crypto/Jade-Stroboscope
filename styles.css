@@ -255,6 +255,7 @@ h1 em, h2 em { color: var(--jade); font-weight: 400; }
   font-size: 8px;
   letter-spacing: .1em;
 }
+.control-buttons button[hidden] { display: none; }
 .control-buttons button:hover, .control-buttons button:focus-visible {
   border-color: var(--jade);
   color: var(--jade);
