@@ -65,7 +65,7 @@
       <section class="end-screen" id="level-complete-screen" aria-labelledby="level-complete-title" hidden>
         <p class="eyebrow"><span></span> LEVEL 1 COMPLETE <span></span></p>
         <h2 id="level-complete-title">Moon Gate <em>cleared.</em></h2>
-        <p class="intro">Both gears aligned and both safe gaps reached.<br>Stage score <strong id="level-score">0</strong></p>
+        <p class="intro">Both gears and shutters aligned, and both safe gaps reached.<br>Stage score <strong id="level-score">0</strong></p>
         <div class="end-actions">
           <button class="start-button" id="next-level-button" type="button">
             <span>Continue to Level 2</span><span class="button-arrow" aria-hidden="true">↗</span>
@@ -77,20 +77,25 @@
       </section>
 
       <section class="end-screen" id="win-screen" aria-labelledby="win-title" hidden>
-        <p class="eyebrow"><span></span> BOTH STAGES COMPLETE <span></span></p>
-        <h2 id="win-title">The jade court <em>awakens.</em></h2>
-        <p class="intro">A perfect harmony. Final score <strong id="win-score">0</strong></p>
-        <button class="start-button" id="play-again-button" type="button">
-          <span>Play again</span><span class="button-arrow" aria-hidden="true">↗</span>
-        </button>
+        <p class="eyebrow"><span></span> LEVEL 2 COMPLETE <span></span></p>
+        <h2 id="win-title">Jade Observatory <em>cleared.</em></h2>
+        <p class="intro">All seven indicators aligned and both safe gaps reached.<br>Final score <strong id="win-score">0</strong></p>
+        <div class="end-actions">
+          <button class="start-button" id="restart-level-two-button" type="button">
+            <span>Restart Level 2</span><span class="button-arrow" aria-hidden="true">↻</span>
+          </button>
+          <button class="start-button secondary-action" id="play-again-button" type="button">
+            <span>Play from Level 1</span>
+          </button>
+        </div>
       </section>
 
       <section class="end-screen" id="lose-screen" aria-labelledby="lose-title" hidden>
-        <p class="eyebrow"><span></span> THE NIGHT HAS PASSED <span></span></p>
+        <p class="eyebrow"><span></span> <span id="lose-level-label">LEVEL 1 · TIME EXPIRED</span> <span></span></p>
         <h2 id="lose-title">The light <em>fades.</em></h2>
-        <p class="intro">The mechanism needs more time. Score <strong id="lose-score">0</strong></p>
+        <p class="intro"><span id="lose-result">Time ran out before the objectives were complete.</span><br>Score <strong id="lose-score">0</strong></p>
         <button class="start-button" id="retry-button" type="button">
-          <span>Try again</span><span class="button-arrow" aria-hidden="true">↗</span>
+          <span>Restart current level</span><span class="button-arrow" aria-hidden="true">↻</span>
         </button>
       </section>
 

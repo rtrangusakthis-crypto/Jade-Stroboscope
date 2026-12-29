@@ -112,6 +112,7 @@
   let nearbyShutterId = null;
   let selectedNodeId = null;
   let score = 0;
+  let stageStartingScore = 0;
   let remaining = activeLevel.timerSeconds;
   let previousTime = 0;
   let elapsed = 0;
@@ -171,6 +172,7 @@
 
   function loadStage() {
     activeLevel = levels[stageIndex];
+    stageStartingScore = score;
     runtime = {
       gears: activeLevel.gears.map(device => ({
         ...device,
@@ -233,6 +235,13 @@
   function startGame() {
     stageIndex = 0;
     score = 0;
+    resetPlayerForStage();
+    loadStage();
+    showState("playing");
+    announcement.textContent = `Introduction, ${activeLevel.name}. Align both gears and shutters, then flash each aligned node to freeze its linked gear and open a crossing gap.`;
+  }
+
+  function resetPlayerForStage() {
     elapsed = 0;
     player.x = .5;
     player.y = .83;
@@ -241,9 +250,15 @@
     player.facing = 1;
     player.walkTime = 0;
     movement.clear();
+    motes.length = 0;
+  }
+
+  function restartCurrentLevel() {
+    score = stageStartingScore;
+    resetPlayerForStage();
     loadStage();
     showState("playing");
-    announcement.textContent = `Introduction, ${activeLevel.name}. Align both gears and shutters, then flash each aligned node to freeze its linked gear and open a crossing gap.`;
+    announcement.textContent = `Level ${stageIndex + 1} restarted: align ${runtime.gears.length + runtime.shutters.length} indicators and reach ${requiredGapGears().length} safe gaps before time expires.`;
   }
 
   function alignedDevices() {
@@ -447,19 +462,27 @@
     if (stageIndex === levels.length - 1) {
       document.querySelector("#win-score").textContent = String(score);
       showState("win");
-      announcement.textContent = `Both stages complete. Final score ${score}. The jade court awakens.`;
+      announcement.textContent = `Level ${stageIndex + 1} complete. ${activeLevel.name} cleared: all ${runtime.gears.length + runtime.shutters.length} indicators aligned and all ${requiredGapGears().length} safe gaps reached. Final score ${score}.`;
       return;
     }
 
     document.querySelector("#level-score").textContent = String(award);
     showState("levelComplete");
-    announcement.textContent = `Level one complete. Moon Gate cleared: both gears aligned and both safe gaps reached. You earned ${award} points. Restart level one or continue to level two.`;
+    announcement.textContent = `Level one complete. Moon Gate cleared: both gears and shutters aligned, and both safe gaps reached. You earned ${award} points. Restart level one or continue to level two.`;
   }
 
   function loseGame() {
+    const aligned = alignedDevices().length;
+    const total = runtime.gears.length + runtime.shutters.length;
+    const requiredGaps = requiredGapGears().length;
+    const reachedGaps = Math.min(reachedGapIds.size, requiredGaps);
+    const result = `Time expired with ${aligned}/${total} indicators aligned and ${reachedGaps}/${requiredGaps} safe gaps reached.`;
+    document.querySelector("#lose-level-label").textContent = `LEVEL ${stageIndex + 1} · ${activeLevel.name.toUpperCase()} · TIME EXPIRED`;
+    document.querySelector("#lose-result").textContent = result;
     document.querySelector("#lose-score").textContent = String(score);
+    document.querySelector("#retry-button span").textContent = `Restart Level ${stageIndex + 1}`;
     showState("lose");
-    announcement.textContent = `Time expired. Your score is ${score}. Try the mechanism again.`;
+    announcement.textContent = `Level ${stageIndex + 1}, ${activeLevel.name}: ${result} Restart this level to try again. Score ${score}.`;
   }
 
   function continueToNextStage() {
@@ -1434,8 +1457,9 @@
   document.querySelector("#start-button").addEventListener("click", startGame);
   document.querySelector("#next-level-button").addEventListener("click", continueToNextStage);
   document.querySelector("#restart-level-one-button").addEventListener("click", startGame);
+  document.querySelector("#restart-level-two-button").addEventListener("click", restartCurrentLevel);
   document.querySelector("#play-again-button").addEventListener("click", startGame);
-  document.querySelector("#retry-button").addEventListener("click", startGame);
+  document.querySelector("#retry-button").addEventListener("click", restartCurrentLevel);
   controls.addEventListener("click", event => {
     const button = event.target.closest("[data-device]");
     if (!button) return;
