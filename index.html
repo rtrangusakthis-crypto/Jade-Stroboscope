@@ -11,7 +11,10 @@
   </head>
   <body>
     <main class="game-shell" aria-label="Jade Stroboscope game">
-      <canvas id="garden" aria-label="A moonlit garden with a moving character, gears, and shutter discs. Move with WASD or the arrow keys."></canvas>
+      <canvas id="garden" aria-label="A moonlit garden with a moving character, gears, shutter discs, and stroboscope nodes. Move with WASD or the arrow keys, then press E near a shutter."></canvas>
+      <div class="interaction-prompt" id="interaction-prompt" role="status" hidden>
+        <kbd>E</kbd><span id="interaction-label">ACTIVATE SHUTTER</span>
+      </div>
 
       <header class="masthead" aria-label="Game title">
         <span class="seal" aria-hidden="true">J</span>
@@ -25,7 +28,7 @@
         <button class="start-button" id="start-button" type="button">
           <span>Enter the garden</span><span class="button-arrow" aria-hidden="true">↗</span>
         </button>
-        <p class="how-to"><span class="mouse-icon" aria-hidden="true"></span> WASD / ARROWS MOVE <span aria-hidden="true">·</span> MATCH EACH DISC TO ITS GOLD MARK</p>
+        <p class="how-to"><span class="mouse-icon" aria-hidden="true"></span> WASD / ARROWS MOVE <span aria-hidden="true">·</span> E NEAR A SHUTTER ACTIVATES ITS NODE</p>
       </section>
 
       <section class="game-hud" id="game-hud" aria-label="Game status" hidden>
@@ -40,7 +43,7 @@
       </section>
 
       <section class="puzzle-controls" id="puzzle-controls" aria-label="Rotate gears and shutters" hidden>
-        <p>MOVE: WASD / ARROWS <span>·</span> TURN: CLICK A DISC OR USE BUTTONS</p>
+        <p>MOVE: WASD / ARROWS <span>·</span> PRESS E NEAR A SHUTTER TO ACTIVATE ITS NODE</p>
         <div class="control-buttons">
           <button type="button" data-device="gear-a" aria-label="Rotate gear one clockwise"><span>GEAR I</span><strong>↻</strong></button>
           <button type="button" data-device="gear-b" aria-label="Rotate gear two clockwise"><span>GEAR II</span><strong>↻</strong></button>

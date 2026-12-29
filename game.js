@@ -11,6 +11,8 @@
   };
   const hud = document.querySelector("#game-hud");
   const controls = document.querySelector("#puzzle-controls");
+  const interactionPrompt = document.querySelector("#interaction-prompt");
+  const interactionLabel = document.querySelector("#interaction-label");
   const scoreLabel = document.querySelector("#score");
   const alignedLabel = document.querySelector("#aligned-count");
   const stageNameLabel = document.querySelector("#stage-name");
@@ -29,8 +31,12 @@
         { id: "gear-c", label: "GEAR III", x: .68, y: .49, radius: 34, teeth: 12, startAngle: 210, targetAngle: 300 }
       ],
       shutterDiscs: [
-        { id: "shutter-a", label: "SHUTTER I", x: .4, y: .67, radius: 26, blades: 3, startAngle: 0, targetAngle: 120 },
-        { id: "shutter-b", label: "SHUTTER II", x: .6, y: .67, radius: 26, blades: 4, startAngle: 300, targetAngle: 60 }
+        { id: "shutter-a", label: "SHUTTER I", nodeId: "strobe-a", x: .4, y: .67, radius: 26, blades: 3, startAngle: 0, targetAngle: 120 },
+        { id: "shutter-b", label: "SHUTTER II", nodeId: "strobe-b", x: .6, y: .67, radius: 26, blades: 4, startAngle: 300, targetAngle: 60 }
+      ],
+      stroboscopeNodes: [
+        { id: "strobe-a", label: "NODE I", x: .33, y: .67, shutterId: "shutter-a" },
+        { id: "strobe-b", label: "NODE II", x: .67, y: .67, shutterId: "shutter-b" }
       ],
       targetIndicators: [
         { targetId: "gear-a", x: .32, y: .49 },
@@ -55,8 +61,12 @@
         { id: "gear-c", label: "GEAR III", x: .7, y: .47, radius: 34, teeth: 12, startAngle: 330, targetAngle: 120 }
       ],
       shutterDiscs: [
-        { id: "shutter-a", label: "SHUTTER I", x: .4, y: .66, radius: 27, blades: 4, startAngle: 210, targetAngle: 0 },
-        { id: "shutter-b", label: "SHUTTER II", x: .6, y: .66, radius: 27, blades: 5, startAngle: 90, targetAngle: 210 }
+        { id: "shutter-a", label: "SHUTTER I", nodeId: "strobe-a", x: .4, y: .66, radius: 27, blades: 4, startAngle: 210, targetAngle: 0 },
+        { id: "shutter-b", label: "SHUTTER II", nodeId: "strobe-b", x: .6, y: .66, radius: 27, blades: 5, startAngle: 90, targetAngle: 210 }
+      ],
+      stroboscopeNodes: [
+        { id: "strobe-a", label: "NODE I", x: .33, y: .66, shutterId: "shutter-a" },
+        { id: "strobe-b", label: "NODE II", x: .67, y: .66, shutterId: "shutter-b" }
       ],
       targetIndicators: [
         { targetId: "gear-a", x: .3, y: .47 },
@@ -91,7 +101,8 @@
   let state = "title";
   let stageIndex = 0;
   let activeLevel = levels[0];
-  let runtime = { gears: [], shutters: [] };
+  let runtime = { gears: [], shutters: [], nodes: [] };
+  let nearbyShutterId = null;
   let score = 0;
   let remaining = activeLevel.timerSeconds;
   let previousTime = 0;
@@ -123,6 +134,8 @@
       movement.clear();
       player.vx = 0;
       player.vy = 0;
+      nearbyShutterId = null;
+      interactionPrompt.hidden = true;
     }
   }
 
@@ -130,7 +143,8 @@
     activeLevel = levels[stageIndex];
     runtime = {
       gears: activeLevel.gears.map(device => ({ ...device, angle: device.startAngle })),
-      shutters: activeLevel.shutterDiscs.map(device => ({ ...device, angle: device.startAngle }))
+      shutters: activeLevel.shutterDiscs.map(device => ({ ...device, angle: device.startAngle })),
+      nodes: activeLevel.stroboscopeNodes.map(node => ({ ...node, flash: 0 }))
     };
     remaining = activeLevel.timerSeconds;
     moves = 0;
@@ -164,6 +178,45 @@
 
   function updateAlignedCount() {
     alignedLabel.textContent = `${alignedDevices().length} / ${runtime.gears.length + runtime.shutters.length}`;
+  }
+
+  function nearestShutter() {
+    if (state !== "playing") return null;
+    const playerX = player.x * width;
+    const playerY = player.y * height;
+    let nearest = null;
+    let nearestDistance = Infinity;
+
+    for (const shutter of runtime.shutters) {
+      const distance = Math.hypot(shutter.x * width - playerX, shutter.y * height - playerY);
+      const range = Math.max(shutter.radius * deviceScale() + playerRadius() + 14, 42);
+      if (distance <= range && distance < nearestDistance) {
+        nearest = shutter;
+        nearestDistance = distance;
+      }
+    }
+    return nearest;
+  }
+
+  function updateInteractionPrompt() {
+    const shutter = nearestShutter();
+    if ((shutter && shutter.id) === nearbyShutterId) return;
+    nearbyShutterId = shutter ? shutter.id : null;
+    interactionPrompt.hidden = !shutter;
+    if (!shutter) return;
+
+    interactionLabel.textContent = `ACTIVATE ${shutter.label}`;
+    interactionPrompt.style.left = `${shutter.x * 100}%`;
+    interactionPrompt.style.top = `${shutter.y * 100}%`;
+  }
+
+  function activateNearbyShutter() {
+    const shutter = nearestShutter();
+    if (!shutter) {
+      announcement.textContent = "Move close to a shutter disc to activate its stroboscope node.";
+      return;
+    }
+    rotateDevice(shutter.id);
   }
 
   function finishStage() {
@@ -206,6 +259,8 @@
 
     device.angle = normalizeAngle(device.angle + 30);
     moves++;
+    const node = runtime.nodes.find(item => item.id === device.nodeId);
+    if (node) node.flash = 1;
     updateAlignedCount();
     announcement.textContent = `${device.label} ${angleDistance(device.angle, device.targetAngle) < 1 ? "aligned" : "rotated"}. ${alignedDevices().length} of 5 aligned.`;
     if (alignedDevices().length === runtime.gears.length + runtime.shutters.length) finishStage();
@@ -214,6 +269,8 @@
   function update(dt) {
     elapsed += dt;
     updatePlayer(dt);
+    for (const node of runtime.nodes) node.flash = Math.max(0, node.flash - dt * 1.8);
+    updateInteractionPrompt();
     if (state === "playing") {
       remaining = Math.max(0, remaining - dt);
       timeLabel.textContent = String(Math.ceil(remaining));
@@ -496,6 +553,55 @@
     }
   }
 
+  function drawStroboscopeNodes() {
+    for (const node of runtime.nodes) {
+      const shutter = runtime.shutters.find(item => item.id === node.shutterId);
+      if (!shutter) continue;
+
+      const x = node.x * width;
+      const y = node.y * height;
+      const radius = 8 * deviceScale();
+      const aligned = angleDistance(shutter.angle, shutter.targetAngle) < 1;
+      const pulse = .35 + .25 * (Math.sin(elapsed * 3 + x) + 1) + node.flash * .4;
+      const color = aligned ? "183, 226, 155" : "230, 199, 128";
+
+      ctx.strokeStyle = `rgba(218, 196, 146, ${aligned ? .72 : .42})`;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(shutter.x * width, shutter.y * height);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, radius * 3.8);
+      glow.addColorStop(0, `rgba(${color},${Math.min(.7, pulse)})`);
+      glow.addColorStop(1, `rgba(${color},0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 3.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#25352b";
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${color},${Math.min(1, .6 + pulse * .4)})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = `rgba(${color},${Math.min(1, .55 + pulse * .4)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, radius * .35, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = aligned ? "#cde0b0" : "rgba(239, 230, 202, .88)";
+      ctx.font = `600 ${Math.max(7, 7 * deviceScale())}px "Segoe UI", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(node.label, x, y - radius - 7 * deviceScale());
+    }
+  }
+
   function targetFor(device) {
     const indicator = activeLevel.targetIndicators.find(item => item.targetId === device.id);
     const angle = (device.targetAngle - 90) * Math.PI / 180;
@@ -584,6 +690,14 @@
     const radius = shutter.radius * deviceScale();
     const rotation = (shutter.angle - 90) * Math.PI / 180;
     const aligned = angleDistance(shutter.angle, shutter.targetAngle) < 1;
+    ctx.beginPath();
+    ctx.arc(x, y, radius * 1.27, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(17, 26, 22, .45)";
+    ctx.fill();
+    ctx.strokeStyle = aligned ? "rgba(182, 213, 170, .65)" : "rgba(215, 189, 133, .4)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(rotation);
@@ -727,6 +841,7 @@
     drawBackground();
     drawFog();
     drawCounterweights();
+    drawStroboscopeNodes();
     drawMechanism();
     drawPlayer();
     drawMotes();
@@ -781,8 +896,15 @@
     if (button) rotateDevice(button.dataset.device);
   });
   window.addEventListener("keydown", event => {
-    const direction = movementKeys[event.key.toLowerCase()];
-    if (!direction || state !== "playing") return;
+    if (state !== "playing") return;
+    const key = event.key.toLowerCase();
+    if (key === "e") {
+      event.preventDefault();
+      if (!event.repeat) activateNearbyShutter();
+      return;
+    }
+    const direction = movementKeys[key];
+    if (!direction) return;
     movement.add(direction);
     event.preventDefault();
   });

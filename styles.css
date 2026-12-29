@@ -41,6 +41,34 @@ button { font: inherit; }
   touch-action: manipulation;
 }
 
+.interaction-prompt {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid rgb(228 199 126 / 66%);
+  background: rgb(15 25 21 / 91%);
+  color: #eee8d2;
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: .12em;
+  pointer-events: none;
+  transform: translate(-50%, -180%);
+  white-space: nowrap;
+}
+
+.interaction-prompt kbd {
+  display: grid;
+  min-width: 17px;
+  height: 17px;
+  place-items: center;
+  border: 1px solid rgb(228 199 126 / 60%);
+  color: var(--gold);
+  font: inherit;
+}
+
 .game-shell::after {
   position: absolute;
   z-index: -1;
