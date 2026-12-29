@@ -26,17 +26,17 @@
       timerSeconds: 95,
       score: { completion: 500, timeBonusPerSecond: 8, movePenalty: 5 },
       gears: [
-        { id: "gear-a", label: "GEAR I", x: .32, y: .49, radius: 34, teeth: 12, spinSpeed: 390, startAngle: 30, targetAngle: 120 },
-        { id: "gear-b", label: "GEAR II", x: .5, y: .49, radius: 37, teeth: 14, spinSpeed: -330, startAngle: 300, targetAngle: 60 },
-        { id: "gear-c", label: "GEAR III", x: .68, y: .49, radius: 34, teeth: 12, spinSpeed: 450, startAngle: 210, targetAngle: 300 }
+        { id: "gear-a", label: "GEAR I", x: .32, y: .49, radius: 34, teeth: 12, spinSpeed: 390, freezeDuration: 1.2, gapWidth: 76, startAngle: 30, targetAngle: 120 },
+        { id: "gear-b", label: "GEAR II", x: .5, y: .49, radius: 37, teeth: 14, spinSpeed: -330, freezeDuration: 1.2, gapWidth: 76, startAngle: 300, targetAngle: 60 },
+        { id: "gear-c", label: "GEAR III", x: .68, y: .49, radius: 34, teeth: 12, spinSpeed: 450, freezeDuration: 1.2, gapWidth: 76, startAngle: 210, targetAngle: 300 }
       ],
       shutterDiscs: [
         { id: "shutter-a", label: "SHUTTER I", nodeId: "strobe-a", x: .4, y: .67, radius: 26, blades: 3, startAngle: 0, targetAngle: 120 },
         { id: "shutter-b", label: "SHUTTER II", nodeId: "strobe-b", x: .6, y: .67, radius: 26, blades: 4, startAngle: 300, targetAngle: 60 }
       ],
       stroboscopeNodes: [
-        { id: "strobe-a", label: "NODE I", surface: "jade-table", x: .29, y: .67, shutterId: "shutter-a" },
-        { id: "strobe-b", label: "NODE II", surface: "jade-table", x: .71, y: .67, shutterId: "shutter-b" }
+        { id: "strobe-a", label: "NODE I", surface: "jade-table", x: .29, y: .67, shutterId: "shutter-a", gearId: "gear-a" },
+        { id: "strobe-b", label: "NODE II", surface: "jade-table", x: .71, y: .67, shutterId: "shutter-b", gearId: "gear-c" }
       ],
       targetIndicators: [
         { targetId: "gear-a", x: .32, y: .49 },
@@ -56,17 +56,17 @@
       timerSeconds: 80,
       score: { completion: 900, timeBonusPerSecond: 12, movePenalty: 8 },
       gears: [
-        { id: "gear-a", label: "GEAR I", x: .3, y: .47, radius: 34, teeth: 12, spinSpeed: -480, startAngle: 270, targetAngle: 60 },
-        { id: "gear-b", label: "GEAR II", x: .5, y: .47, radius: 39, teeth: 16, spinSpeed: 540, startAngle: 60, targetAngle: 150 },
-        { id: "gear-c", label: "GEAR III", x: .7, y: .47, radius: 34, teeth: 12, spinSpeed: -420, startAngle: 330, targetAngle: 120 }
+        { id: "gear-a", label: "GEAR I", x: .3, y: .47, radius: 34, teeth: 12, spinSpeed: -480, freezeDuration: 1.35, gapWidth: 82, startAngle: 270, targetAngle: 60 },
+        { id: "gear-b", label: "GEAR II", x: .5, y: .47, radius: 39, teeth: 16, spinSpeed: 540, freezeDuration: 1.35, gapWidth: 82, startAngle: 60, targetAngle: 150 },
+        { id: "gear-c", label: "GEAR III", x: .7, y: .47, radius: 34, teeth: 12, spinSpeed: -420, freezeDuration: 1.35, gapWidth: 82, startAngle: 330, targetAngle: 120 }
       ],
       shutterDiscs: [
         { id: "shutter-a", label: "SHUTTER I", nodeId: "strobe-a", x: .4, y: .66, radius: 27, blades: 4, startAngle: 210, targetAngle: 0 },
         { id: "shutter-b", label: "SHUTTER II", nodeId: "strobe-b", x: .6, y: .66, radius: 27, blades: 5, startAngle: 90, targetAngle: 210 }
       ],
       stroboscopeNodes: [
-        { id: "strobe-a", label: "NODE I", x: .33, y: .66, shutterId: "shutter-a" },
-        { id: "strobe-b", label: "NODE II", x: .67, y: .66, shutterId: "shutter-b" }
+        { id: "strobe-a", label: "NODE I", x: .33, y: .66, shutterId: "shutter-a", gearId: "gear-a" },
+        { id: "strobe-b", label: "NODE II", x: .67, y: .66, shutterId: "shutter-b", gearId: "gear-c" }
       ],
       targetIndicators: [
         { targetId: "gear-a", x: .3, y: .47 },
@@ -145,7 +145,14 @@
   function loadStage() {
     activeLevel = levels[stageIndex];
     runtime = {
-      gears: activeLevel.gears.map(device => ({ ...device, angle: device.startAngle, spinAngle: 0 })),
+      gears: activeLevel.gears.map(device => ({
+        ...device,
+        angle: device.startAngle,
+        spinAngle: 0,
+        frozenTime: 0,
+        gapTime: 0,
+        gapAngle: 180
+      })),
       shutters: activeLevel.shutterDiscs.map(device => ({ ...device, angle: device.startAngle, flash: 0 })),
       nodes: activeLevel.stroboscopeNodes.map(node => ({ ...node, flash: 0 })),
       targetIndicators: activeLevel.targetIndicators.map(indicator => ({ ...indicator }))
@@ -216,9 +223,13 @@
       const selectedLabel = node.id === selectedNodeId ? ", selected" : "";
       return `${node.label} ${stateLabel}, aim ${shutter.targetAngle} degrees${selectedLabel}`;
     });
+    const gapStates = runtime.gears
+      .filter(gear => gear.gapTime > 0)
+      .map(gear => `${gear.label} frozen, safe boarding gap open`);
+    const deviceStates = [...nodeStates, ...gapStates].join("; ");
     canvas.setAttribute(
       "aria-label",
-      `A moonlit garden with gears, shutters, and stroboscope nodes. ${nodeStates.join("; ")}.`
+      `A moonlit garden with gears, shutters, and stroboscope nodes. ${deviceStates}.`
     );
   }
 
@@ -284,7 +295,23 @@
     node.flash = 1;
     shutter.flash = 1;
     updateAlignedCount();
-    announcement.textContent = `${shutter.label} flashed toward ${node.label}. Aim at ${shutter.targetAngle} degrees.`;
+    if (angleDistance(shutter.angle, shutter.targetAngle) >= 1) {
+      announcement.textContent = `${shutter.label} missed ${node.label}. Aim at ${shutter.targetAngle} degrees before flashing again.`;
+      return;
+    }
+
+    const gear = runtime.gears.find(item => item.id === node.gearId);
+    if (!gear) {
+      announcement.textContent = `${node.label} has no linked gear.`;
+      return;
+    }
+    const dx = player.x * width - gear.x * width;
+    const dy = player.y * height - gear.y * height;
+    gear.gapAngle = normalizeAngle(Math.atan2(dy, dx) * 180 / Math.PI + 90);
+    gear.frozenTime = gear.freezeDuration;
+    gear.gapTime = gear.freezeDuration;
+    updateAlignedCount();
+    announcement.textContent = `${shutter.label} hit ${node.label}. ${gear.label} is frozen; its safe boarding gap is open.`;
   }
 
   function flashSelectedNode() {
@@ -293,8 +320,11 @@
 
   function rotateAndFlashShutter(shutter) {
     if (!shutter || state !== "playing") return;
+    rotateDevice(shutter.id, true);
     flashNode(shutter.nodeId);
-    rotateDevice(shutter.id);
+    if (state === "playing" && alignedDevices().length === runtime.gears.length + runtime.shutters.length) {
+      finishStage();
+    }
   }
 
   function finishStage() {
@@ -330,25 +360,29 @@
     announcement.textContent = `Stage two, ${activeLevel.name}. Align all five gold indicators before time runs out.`;
   }
 
-  function rotateDevice(id) {
+  function rotateDevice(id, deferCompletion) {
     if (state !== "playing") return;
     const device = [...runtime.gears, ...runtime.shutters].find(item => item.id === id);
     if (!device) return;
 
     device.angle = normalizeAngle(device.angle + 30);
     moves++;
-    const node = runtime.nodes.find(item => item.id === device.nodeId);
-    if (node) node.flash = 1;
     updateAlignedCount();
     announcement.textContent = `${device.label} ${angleDistance(device.angle, device.targetAngle) < 1 ? "aligned" : "rotated"}. ${alignedDevices().length} of 5 aligned.`;
-    if (alignedDevices().length === runtime.gears.length + runtime.shutters.length) finishStage();
+    if (!deferCompletion && alignedDevices().length === runtime.gears.length + runtime.shutters.length) finishStage();
   }
 
   function update(dt) {
     elapsed += dt;
+    let gapClosed = false;
     for (const gear of runtime.gears) {
-      gear.spinAngle = normalizeAngle(gear.spinAngle + gear.spinSpeed * dt);
+      const gapWasOpen = gear.gapTime > 0;
+      gear.frozenTime = Math.max(0, gear.frozenTime - dt);
+      gear.gapTime = Math.max(0, gear.gapTime - dt);
+      if (gapWasOpen && gear.gapTime === 0) gapClosed = true;
+      if (gear.frozenTime === 0) gear.spinAngle = normalizeAngle(gear.spinAngle + gear.spinSpeed * dt);
     }
+    if (gapClosed) updateAlignedCount();
     updatePlayer(dt);
     for (const node of runtime.nodes) node.flash = Math.max(0, node.flash - dt * 1.8);
     for (const shutter of runtime.shutters) shutter.flash = Math.max(0, shutter.flash - dt * 5);
@@ -388,7 +422,7 @@
     const radius = playerRadius();
     const minX = Math.max(radius, width * .05);
     const maxX = Math.min(width - radius, width * .95);
-    const minY = Math.min(height - radius, height * .7 + radius);
+    const minY = Math.min(height - radius, height * .42 + radius);
     const maxY = Math.max(minY, Math.min(height - radius, height * .91 - radius));
     const position = resolvePlayerCollisions(
       player.x * width + player.vx * dt,
@@ -411,7 +445,17 @@
     y = Math.min(maxY, Math.max(minY, y));
     const scale = deviceScale();
     const obstacles = [
-      ...runtime.gears.map(gear => ({ x: gear.x * width, y: gear.y * height, radius: gear.radius * scale })),
+      ...runtime.gears.map(gear => {
+        const centerX = gear.x * width;
+        const centerY = gear.y * height;
+        const angle = normalizeAngle(Math.atan2(y - centerY, x - centerX) * 180 / Math.PI + 90);
+        const inGap = gear.gapTime > 0 && angleDistance(angle, gear.gapAngle) <= gear.gapWidth / 2;
+        return {
+          x: centerX,
+          y: centerY,
+          radius: gear.radius * scale * (inGap ? .66 : 1)
+        };
+      }),
       ...runtime.shutters.map(shutter => ({
         x: shutter.x * width,
         y: shutter.y * height,
@@ -885,7 +929,7 @@
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
-    ctx.fillStyle = aligned ? "#899c70" : "#657354";
+    ctx.fillStyle = gear.frozenTime > 0 ? "#9ab484" : aligned ? "#899c70" : "#657354";
     ctx.strokeStyle = aligned ? "#c4d2a0" : "#c0ad7b";
     ctx.lineWidth = 2;
     ctx.fill();
@@ -897,6 +941,34 @@
       ctx.fill();
     }
     ctx.restore();
+
+    if (gear.gapTime > 0) {
+      const gapHalf = gear.gapWidth * Math.PI / 360;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((gear.gapAngle - 90) * Math.PI / 180);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, radius * 1.08, -gapHalf, gapHalf);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(22, 34, 28, .98)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(190, 231, 167, .95)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(-gapHalf) * radius * .59, Math.sin(-gapHalf) * radius * .59);
+      ctx.lineTo(Math.cos(-gapHalf) * radius * 1.08, Math.sin(-gapHalf) * radius * 1.08);
+      ctx.moveTo(Math.cos(gapHalf) * radius * .59, Math.sin(gapHalf) * radius * .59);
+      ctx.lineTo(Math.cos(gapHalf) * radius * 1.08, Math.sin(gapHalf) * radius * 1.08);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(x, y, radius * 1.38, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(190, 231, 167, .78)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
 
     ctx.save();
     ctx.translate(x, y);
@@ -913,6 +985,11 @@
     ctx.strokeStyle = "#e9d9a9";
     ctx.lineWidth = 2;
     ctx.stroke();
+    if (gear.frozenTime > 0) {
+      ctx.fillStyle = "#cde0b0";
+      ctx.fillRect(-4 * deviceScale(), -3 * deviceScale(), 2 * deviceScale(), 6 * deviceScale());
+      ctx.fillRect(2 * deviceScale(), -3 * deviceScale(), 2 * deviceScale(), 6 * deviceScale());
+    }
     ctx.beginPath();
     ctx.arc(0, 0, radius * .1, 0, Math.PI * 2);
     ctx.fillStyle = "#e9d9a9";
@@ -921,6 +998,13 @@
 
     drawTargetIndicator(gear);
     drawDeviceLabel(gear, y + radius + 16 * deviceScale());
+    if (gear.gapTime > 0) {
+      ctx.fillStyle = "#cde0b0";
+      ctx.font = `600 ${Math.max(7, 8 * deviceScale())}px "Segoe UI", sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("SAFE GAP", x, y + radius + 25 * deviceScale());
+    }
   }
 
   function drawShutter(shutter) {
