@@ -63,12 +63,12 @@
         { id: "gear-e", label: "GEAR V", x: .86, y: .49, radius: 30, teeth: 12, spinSpeed: -600, freezeDuration: 1.45, gapWidth: 78, startAngle: 210, targetAngle: 30 }
       ],
       shutterDiscs: [
-        { id: "shutter-a", label: "SHUTTER I", nodeId: "strobe-a", x: .25, y: .66, radius: 27, blades: 4, startAngle: 210, targetAngle: 0 },
-        { id: "shutter-b", label: "SHUTTER II", nodeId: "strobe-b", x: .75, y: .66, radius: 27, blades: 5, startAngle: 90, targetAngle: 210 }
+        { id: "shutter-a", label: "SHUTTER I", nodeId: "strobe-a", x: .25, y: .7, radius: 27, blades: 4, startAngle: 210, targetAngle: 0 },
+        { id: "shutter-b", label: "SHUTTER II", nodeId: "strobe-b", x: .75, y: .7, radius: 27, blades: 5, startAngle: 90, targetAngle: 210 }
       ],
       stroboscopeNodes: [
-        { id: "strobe-a", label: "NODE I", surface: "jade-table", x: .14, y: .66, shutterId: "shutter-a", gearId: "gear-a", requiresProximity: true },
-        { id: "strobe-b", label: "NODE II", surface: "jade-table", x: .86, y: .66, shutterId: "shutter-b", gearId: "gear-e", requiresProximity: true }
+        { id: "strobe-a", label: "NODE I", surface: "jade-table", x: .14, y: .72, shutterId: "shutter-a", gearId: "gear-a", requiresProximity: true },
+        { id: "strobe-b", label: "NODE II", surface: "jade-table", x: .86, y: .72, shutterId: "shutter-b", gearId: "gear-e", requiresProximity: true }
       ],
       targetIndicators: [
         { targetId: "gear-a", x: .14, y: .49 },
@@ -76,15 +76,15 @@
         { targetId: "gear-c", x: .5, y: .49 },
         { targetId: "gear-d", x: .68, y: .49 },
         { targetId: "gear-e", x: .86, y: .49 },
-        { targetId: "shutter-a", x: .25, y: .66 },
-        { targetId: "shutter-b", x: .75, y: .66 }
+        { targetId: "shutter-a", x: .25, y: .7 },
+        { targetId: "shutter-b", x: .75, y: .7 }
       ],
       counterweightPaths: [
-        { id: "left-weight", speed: .2, points: [{ x: .17, y: .28 }, { x: .22, y: .39 }, { x: .19, y: .56 }, { x: .25, y: .61 }] },
-        { id: "right-weight", speed: .24, points: [{ x: .83, y: .28 }, { x: .78, y: .4 }, { x: .81, y: .55 }, { x: .75, y: .61 }] }
+        { id: "left-weight", speed: .11, radius: 9, points: [{ x: .08, y: .58 }, { x: .08, y: .62 }, { x: .48, y: .62 }, { x: .48, y: .58 }, { x: .08, y: .58 }] },
+        { id: "right-weight", speed: .13, radius: 9, points: [{ x: .92, y: .58 }, { x: .92, y: .62 }, { x: .52, y: .62 }, { x: .52, y: .58 }, { x: .92, y: .58 }] }
       ],
       fog: { density: .76, opacity: .23, drift: .038, color: "#a9c2aa" },
-      instruction: "REACH FAR-SIDE NODE · ALIGN SHUTTER · FLASH · CROSS GREEN GAP"
+      instruction: "REACH FAR NODE · AVOID STONE ROUTES · FLASH & CROSS GREEN GAP"
     }
   ];
   const playArea = { left: .08, right: .92, top: .25, bottom: .76 };
@@ -531,6 +531,22 @@
     trackSafeGapProgress();
   }
 
+  function counterweightPosition(path, index) {
+    if (path.points.length < 2) return null;
+    const points = path.points.map(point => ({ x: point.x * width, y: point.y * height }));
+    const phase = ((elapsed * path.speed + index * .43) % 1 + 1) % 1;
+    const segment = phase * (points.length - 1);
+    const pointIndex = Math.min(Math.floor(segment), points.length - 2);
+    const mix = segment - pointIndex;
+    const from = points[pointIndex];
+    const to = points[pointIndex + 1];
+    return {
+      x: from.x + (to.x - from.x) * mix,
+      y: from.y + (to.y - from.y) * mix,
+      radius: path.radius
+    };
+  }
+
   function trackSafeGapProgress() {
     const playerX = player.x * width;
     const playerY = player.y * height;
@@ -559,6 +575,10 @@
     x = Math.min(maxX, Math.max(minX, x));
     y = Math.min(maxY, Math.max(minY, y));
     const scale = deviceScale();
+    const counterweightObstacles = activeLevel.counterweightPaths
+      .map((path, index) => counterweightPosition(path, index))
+      .filter(position => position)
+      .map(position => ({ x: position.x, y: position.y, radius: position.radius }));
     const obstacles = [
       ...runtime.gears
         .filter(gear => !isPlayerInGearPassage(gear, x, y, playerSize))
@@ -567,6 +587,7 @@
           y: gear.y * height,
           radius: gear.radius * scale
         })),
+      ...counterweightObstacles,
       ...runtime.shutters.map(shutter => ({
         x: shutter.x * width,
         y: shutter.y * height,
@@ -811,8 +832,9 @@
     for (let index = 0; index < activeLevel.counterweightPaths.length; index++) {
       const path = activeLevel.counterweightPaths[index];
       const points = path.points.map(point => ({ x: point.x * width, y: point.y * height }));
-      ctx.strokeStyle = "rgba(215, 189, 133, .45)";
-      ctx.lineWidth = 2;
+      if (points.length < 2) continue;
+      ctx.strokeStyle = "rgba(228, 199, 126, .45)";
+      ctx.lineWidth = 2.5;
       ctx.setLineDash([4, 5]);
       ctx.beginPath();
       ctx.moveTo(points[0].x, points[0].y);
@@ -820,25 +842,33 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      const phase = (elapsed * path.speed + index * .43) % 1;
-      const progress = Number.isFinite(phase) ? (phase + 1) % 1 : 0;
-      const segment = progress * (points.length - 1);
-      const pointIndex = Math.min(Math.floor(segment), points.length - 2);
-      const mix = segment - pointIndex;
-      const from = points[pointIndex];
-      const to = points[Math.min(pointIndex + 1, points.length - 1)];
-      const x = from.x + (to.x - from.x) * mix;
-      const y = from.y + (to.y - from.y) * mix;
+      for (let i = 1; i < points.length; i++) {
+        const from = points[i - 1];
+        const to = points[i];
+        const angle = Math.atan2(to.y - from.y, to.x - from.x);
+        const x = from.x + (to.x - from.x) * .55;
+        const y = from.y + (to.y - from.y) * .55;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(angle) * 5, y + Math.sin(angle) * 5);
+        ctx.lineTo(x + Math.cos(angle + 2.5) * 4, y + Math.sin(angle + 2.5) * 4);
+        ctx.lineTo(x + Math.cos(angle - 2.5) * 4, y + Math.sin(angle - 2.5) * 4);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(228, 199, 126, .78)";
+        ctx.fill();
+      }
+
+      const position = counterweightPosition(path, index);
+      if (!position) continue;
       ctx.fillStyle = "rgba(18, 27, 21, .9)";
       ctx.strokeStyle = "#d7bd85";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.arc(position.x, position.y, position.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = "#e9d8a6";
       ctx.beginPath();
-      ctx.arc(x, y, 2, 0, Math.PI * 2);
+      ctx.arc(position.x, position.y, 2.5, 0, Math.PI * 2);
       ctx.fill();
     }
   }
