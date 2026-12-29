@@ -191,7 +191,7 @@ h1 em, h2 em { color: var(--jade); font-weight: 400; }
 .hud-score strong { font-size: 19px; }
 .puzzle-controls {
   position: absolute;
-  bottom: 10%;
+  top: 19%;
   left: 50%;
   width: min(700px, 94%);
   padding: 11px 15px 13px;
@@ -276,7 +276,7 @@ h1 em, h2 em { color: var(--jade); font-weight: 400; }
   .hud-stage strong { font-size: 12px; }
   .hud-align strong { font-size: 14px; }
   .hud-score strong { font-size: 17px; }
-  .puzzle-controls { bottom: 9%; width: 96%; padding: 9px 5px 10px; }
+  .puzzle-controls { top: 19%; width: 96%; padding: 9px 5px 10px; }
   .puzzle-controls > p { margin-bottom: 6px; font-size: 7px; }
   .control-buttons { gap: 4px; }
   .control-buttons button { min-width: 94px; height: 31px; padding: 0 7px; font-size: 7px; }

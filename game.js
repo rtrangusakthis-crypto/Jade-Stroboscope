@@ -73,6 +73,18 @@
     }
   ];
   const motes = [];
+  const movement = new Set();
+  const movementKeys = {
+    w: "up",
+    arrowup: "up",
+    s: "down",
+    arrowdown: "down",
+    a: "left",
+    arrowleft: "left",
+    d: "right",
+    arrowright: "right"
+  };
+  const player = { x: .5, y: .83, vx: 0, vy: 0, facing: 1, walkTime: 0 };
   let width = 0;
   let height = 0;
   let pixelRatio = 1;
@@ -107,6 +119,11 @@
     const isPlaying = nextState === "playing";
     hud.hidden = !isPlaying;
     controls.hidden = !isPlaying;
+    if (!isPlaying) {
+      movement.clear();
+      player.vx = 0;
+      player.vy = 0;
+    }
   }
 
   function loadStage() {
@@ -129,6 +146,13 @@
     stageIndex = 0;
     score = 0;
     elapsed = 0;
+    player.x = .5;
+    player.y = .83;
+    player.vx = 0;
+    player.vy = 0;
+    player.facing = 1;
+    player.walkTime = 0;
+    movement.clear();
     loadStage();
     showState("playing");
     announcement.textContent = `Stage one, ${activeLevel.name}. Rotate each gear and shutter until all five gold indicators align.`;
@@ -189,6 +213,7 @@
 
   function update(dt) {
     elapsed += dt;
+    updatePlayer(dt);
     if (state === "playing") {
       remaining = Math.max(0, remaining - dt);
       timeLabel.textContent = String(Math.ceil(remaining));
@@ -203,6 +228,36 @@
       mote.y += mote.vy * dt;
       if (mote.life <= 0) motes.splice(i, 1);
     }
+  }
+
+  function playerRadius() {
+    const scale = Math.max(.72, Math.min(1.05, Math.min(width / 900, height / 650)));
+    return Math.max(13, 18 * scale);
+  }
+
+  function updatePlayer(dt) {
+    const horizontal = Number(movement.has("right")) - Number(movement.has("left"));
+    const vertical = Number(movement.has("down")) - Number(movement.has("up"));
+    const inputLength = Math.hypot(horizontal, vertical) || 1;
+    const speed = state === "playing" ? 220 : 0;
+    const blend = 1 - Math.exp(-14 * dt);
+    player.vx += (horizontal / inputLength * speed - player.vx) * blend;
+    player.vy += (vertical / inputLength * speed - player.vy) * blend;
+    if (Math.abs(player.vx) < .1) player.vx = 0;
+    if (Math.abs(player.vy) < .1) player.vy = 0;
+
+    const radius = playerRadius();
+    const minX = radius;
+    const maxX = Math.max(minX, width - radius);
+    const minY = Math.min(height - radius, height * .7 + radius);
+    const maxY = Math.max(minY, height * .91 - radius);
+    const nextX = player.x * width + player.vx * dt;
+    const nextY = player.y * height + player.vy * dt;
+    player.x = Math.min(maxX, Math.max(minX, nextX)) / width;
+    player.y = Math.min(maxY, Math.max(minY, nextY)) / height;
+
+    if (horizontal) player.facing = Math.sign(horizontal);
+    if (Math.hypot(player.vx, player.vy) > 5) player.walkTime += dt * 12;
   }
 
   function drawBackground() {
@@ -570,6 +625,92 @@
     for (const shutter of runtime.shutters) drawShutter(shutter);
   }
 
+  function drawPlayer() {
+    const scale = Math.max(.72, Math.min(1.05, Math.min(width / 900, height / 650)));
+    const x = player.x * width;
+    const y = player.y * height;
+    const moving = Math.hypot(player.vx, player.vy) > 5;
+    const bob = moving ? Math.sin(player.walkTime * 2) * 1.5 * scale : 0;
+    const stride = moving ? Math.sin(player.walkTime) * 3 * scale : 0;
+    const lanternX = player.facing * 14 * scale;
+    const lanternY = -17 * scale + bob;
+    const lanternGlow = ctx.createRadialGradient(
+      x + lanternX, y + lanternY, 1, x + lanternX, y + lanternY, 27 * scale
+    );
+    lanternGlow.addColorStop(0, "rgba(246, 222, 146, .34)");
+    lanternGlow.addColorStop(1, "rgba(246, 222, 146, 0)");
+    ctx.fillStyle = lanternGlow;
+    ctx.beginPath();
+    ctx.arc(x + lanternX, y + lanternY, 27 * scale, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(x, y + bob);
+    ctx.scale(player.facing, 1);
+    ctx.fillStyle = "rgba(13, 20, 17, .45)";
+    ctx.beginPath();
+    ctx.ellipse(0, 3 * scale, 13 * scale, 4 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#d7bd85";
+    ctx.lineWidth = 3 * scale;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(-4 * scale, -3 * scale);
+    ctx.lineTo(-5 * scale - stride, 5 * scale);
+    ctx.moveTo(4 * scale, -3 * scale);
+    ctx.lineTo(5 * scale + stride, 5 * scale);
+    ctx.stroke();
+    ctx.fillStyle = "#292f27";
+    ctx.beginPath();
+    ctx.ellipse(-5 * scale - stride, 6 * scale, 4 * scale, 2 * scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(5 * scale + stride, 6 * scale, 4 * scale, 2 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#879970";
+    ctx.strokeStyle = "#d4c28e";
+    ctx.lineWidth = 1.2 * scale;
+    ctx.beginPath();
+    ctx.moveTo(-7 * scale, -19 * scale);
+    ctx.lineTo(7 * scale, -19 * scale);
+    ctx.lineTo(11 * scale, 1 * scale);
+    ctx.quadraticCurveTo(0, 5 * scale, -11 * scale, 1 * scale);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = "#d8c99e";
+    ctx.lineWidth = 2 * scale;
+    ctx.beginPath();
+    ctx.moveTo(-6 * scale, -15 * scale);
+    ctx.lineTo(-12 * scale, -7 * scale);
+    ctx.moveTo(6 * scale, -15 * scale);
+    ctx.lineTo(11 * scale, -11 * scale);
+    ctx.stroke();
+    ctx.fillStyle = "#bd9970";
+    ctx.beginPath();
+    ctx.arc(0, -24 * scale, 5.5 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#26352b";
+    ctx.beginPath();
+    ctx.arc(0, -26 * scale, 5.8 * scale, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.arc(1 * scale, -31 * scale, 2.5 * scale, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#e3d19e";
+    ctx.lineWidth = 1 * scale;
+    ctx.beginPath();
+    ctx.moveTo(11 * scale, -11 * scale);
+    ctx.lineTo(lanternX, lanternY + 3 * scale);
+    ctx.stroke();
+    ctx.fillStyle = "#d2ae6f";
+    ctx.fillRect(lanternX - 3 * scale, lanternY, 6 * scale, 7 * scale);
+    ctx.fillStyle = "#fff1bd";
+    ctx.fillRect(lanternX - 1 * scale, lanternY + 2 * scale, 2 * scale, 3 * scale);
+    ctx.restore();
+  }
+
   function drawMotes() {
     for (const mote of motes) {
       ctx.globalAlpha = Math.min(1, mote.life * 2);
@@ -587,6 +728,7 @@
     drawFog();
     drawCounterweights();
     drawMechanism();
+    drawPlayer();
     drawMotes();
   }
 
@@ -638,6 +780,17 @@
     const button = event.target.closest("[data-device]");
     if (button) rotateDevice(button.dataset.device);
   });
+  window.addEventListener("keydown", event => {
+    const direction = movementKeys[event.key.toLowerCase()];
+    if (!direction || state !== "playing") return;
+    movement.add(direction);
+    event.preventDefault();
+  });
+  window.addEventListener("keyup", event => {
+    const direction = movementKeys[event.key.toLowerCase()];
+    if (direction) movement.delete(direction);
+  });
+  window.addEventListener("blur", () => movement.clear());
   canvas.addEventListener("pointerdown", rotateAt);
   window.addEventListener("resize", resize);
   resize();

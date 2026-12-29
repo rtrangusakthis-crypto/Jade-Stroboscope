@@ -11,7 +11,7 @@
   </head>
   <body>
     <main class="game-shell" aria-label="Jade Stroboscope game">
-      <canvas id="garden" aria-label="A moonlit garden with interactive gears and shutter discs"></canvas>
+      <canvas id="garden" aria-label="A moonlit garden with a moving character, gears, and shutter discs. Move with WASD or the arrow keys."></canvas>
 
       <header class="masthead" aria-label="Game title">
         <span class="seal" aria-hidden="true">J</span>
@@ -25,7 +25,7 @@
         <button class="start-button" id="start-button" type="button">
           <span>Enter the garden</span><span class="button-arrow" aria-hidden="true">↗</span>
         </button>
-        <p class="how-to"><span class="mouse-icon" aria-hidden="true"></span> ROTATE EACH DISC TO MATCH ITS GOLD INDICATOR</p>
+        <p class="how-to"><span class="mouse-icon" aria-hidden="true"></span> WASD / ARROWS MOVE <span aria-hidden="true">·</span> MATCH EACH DISC TO ITS GOLD MARK</p>
       </section>
 
       <section class="game-hud" id="game-hud" aria-label="Game status" hidden>
@@ -40,7 +40,7 @@
       </section>
 
       <section class="puzzle-controls" id="puzzle-controls" aria-label="Rotate gears and shutters" hidden>
-        <p>TURN THE MECHANISM <span>·</span> MATCH THE GOLD MARKS</p>
+        <p>MOVE: WASD / ARROWS <span>·</span> TURN: CLICK A DISC OR USE BUTTONS</p>
         <div class="control-buttons">
           <button type="button" data-device="gear-a" aria-label="Rotate gear one clockwise"><span>GEAR I</span><strong>↻</strong></button>
           <button type="button" data-device="gear-b" aria-label="Rotate gear two clockwise"><span>GEAR II</span><strong>↻</strong></button>
