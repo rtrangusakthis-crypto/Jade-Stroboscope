@@ -56,11 +56,11 @@
       timerSeconds: 80,
       score: { completion: 900, timeBonusPerSecond: 12, movePenalty: 8 },
       gears: [
-        { id: "gear-a", label: "GEAR I", x: .14, y: .49, radius: 30, teeth: 12, spinSpeed: -480, freezeDuration: 1.45, gapWidth: 78, startAngle: 270, targetAngle: 60 },
-        { id: "gear-b", label: "GEAR II", x: .32, y: .49, radius: 32, teeth: 14, spinSpeed: 510, freezeDuration: 1.45, gapWidth: 78, startAngle: 60, targetAngle: 150 },
-        { id: "gear-c", label: "GEAR III", x: .5, y: .49, radius: 36, teeth: 16, spinSpeed: -540, freezeDuration: 1.45, gapWidth: 78, startAngle: 330, targetAngle: 90 },
-        { id: "gear-d", label: "GEAR IV", x: .68, y: .49, radius: 32, teeth: 14, spinSpeed: 570, freezeDuration: 1.45, gapWidth: 78, startAngle: 120, targetAngle: 240 },
-        { id: "gear-e", label: "GEAR V", x: .86, y: .49, radius: 30, teeth: 12, spinSpeed: -600, freezeDuration: 1.45, gapWidth: 78, startAngle: 210, targetAngle: 30 }
+        { id: "gear-a", label: "GEAR I", x: .14, y: .49, radius: 30, teeth: 12, spinSpeed: -540, freezeDuration: 1.25, gapWidth: 78, startAngle: 270, targetAngle: 60 },
+        { id: "gear-b", label: "GEAR II", x: .32, y: .49, radius: 32, teeth: 14, spinSpeed: 570, freezeDuration: 1.25, gapWidth: 78, startAngle: 60, targetAngle: 150 },
+        { id: "gear-c", label: "GEAR III", x: .5, y: .49, radius: 36, teeth: 16, spinSpeed: -600, freezeDuration: 1.25, gapWidth: 78, startAngle: 330, targetAngle: 90 },
+        { id: "gear-d", label: "GEAR IV", x: .68, y: .49, radius: 32, teeth: 14, spinSpeed: 630, freezeDuration: 1.25, gapWidth: 78, startAngle: 120, targetAngle: 240 },
+        { id: "gear-e", label: "GEAR V", x: .86, y: .49, radius: 30, teeth: 12, spinSpeed: -660, freezeDuration: 1.25, gapWidth: 78, startAngle: 210, targetAngle: 30 }
       ],
       shutterDiscs: [
         { id: "shutter-a", label: "SHUTTER I", nodeId: "strobe-a", x: .25, y: .7, radius: 27, blades: 4, startAngle: 210, targetAngle: 0 },
@@ -80,8 +80,8 @@
         { targetId: "shutter-b", x: .75, y: .7 }
       ],
       counterweightPaths: [
-        { id: "left-weight", speed: .11, radius: 9, points: [{ x: .08, y: .58 }, { x: .08, y: .62 }, { x: .48, y: .62 }, { x: .48, y: .58 }, { x: .08, y: .58 }] },
-        { id: "right-weight", speed: .13, radius: 9, points: [{ x: .92, y: .58 }, { x: .92, y: .62 }, { x: .52, y: .62 }, { x: .52, y: .58 }, { x: .92, y: .58 }] }
+        { id: "left-weight", speed: .11, radius: 11, points: [{ x: .08, y: .58 }, { x: .08, y: .62 }, { x: .48, y: .62 }, { x: .48, y: .58 }, { x: .08, y: .58 }] },
+        { id: "right-weight", speed: .13, radius: 11, points: [{ x: .92, y: .58 }, { x: .92, y: .62 }, { x: .52, y: .62 }, { x: .52, y: .58 }, { x: .92, y: .58 }] }
       ],
       fog: { density: .76, opacity: .23, drift: .038, color: "#a9c2aa" },
       instruction: "REACH FAR NODE · AVOID STONE ROUTES · FLASH & CROSS GREEN GAP"
@@ -121,7 +121,7 @@
 
   const normalizeAngle = angle => (angle % 360 + 360) % 360;
   const angleDistance = (first, second) => Math.abs(((first - second + 540) % 360) - 180);
-  const fogBlockThreshold = .38;
+  const fogBlockThreshold = .28;
 
   function isGearGapOpen(gear) {
     return gear.frozenTime > 0 && gear.gapTime > 0;
@@ -812,7 +812,7 @@
     const layers = Math.round(fog.density * 11);
     for (let i = 0; i < layers; i++) {
       const baseX = ((i * .618 + stageIndex * .23) % 1) * width;
-      const drift = Math.sin(elapsed * fog.drift + i * 2.3) * width * .035;
+      const drift = Math.sin(elapsed * fog.drift + i * 2.3) * width * .07;
       const x = baseX + drift;
       const y = height * (.38 + ((i * .37) % .42));
       const radius = width * (.12 + (i % 3) * .035);
@@ -850,9 +850,9 @@
       const path = activeLevel.counterweightPaths[index];
       const points = path.points.map(point => ({ x: point.x * width, y: point.y * height }));
       if (points.length < 2) continue;
-      ctx.strokeStyle = "rgba(228, 199, 126, .45)";
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = "rgba(240, 212, 150, .68)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 4]);
       ctx.beginPath();
       ctx.moveTo(points[0].x, points[0].y);
       for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
@@ -870,23 +870,37 @@
         ctx.lineTo(x + Math.cos(angle + 2.5) * 4, y + Math.sin(angle + 2.5) * 4);
         ctx.lineTo(x + Math.cos(angle - 2.5) * 4, y + Math.sin(angle - 2.5) * 4);
         ctx.closePath();
-        ctx.fillStyle = "rgba(228, 199, 126, .78)";
+        ctx.fillStyle = "rgba(245, 222, 169, .92)";
         ctx.fill();
       }
 
       const position = counterweightPosition(path, index);
       if (!position) continue;
-      ctx.fillStyle = "rgba(18, 27, 21, .9)";
-      ctx.strokeStyle = "#d7bd85";
-      ctx.lineWidth = 2.5;
+      ctx.save();
+      ctx.shadowColor = "#f3d996";
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(position.x, position.y, position.radius + 3, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(243, 217, 150, .9)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "#75674b";
+      ctx.strokeStyle = "#f3d996";
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(position.x, position.y, position.radius, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = "#e9d8a6";
+      ctx.fillStyle = "#f5e1a9";
       ctx.beginPath();
-      ctx.arc(position.x, position.y, 2.5, 0, Math.PI * 2);
+      ctx.moveTo(position.x, position.y - 4);
+      ctx.lineTo(position.x + 4, position.y);
+      ctx.lineTo(position.x, position.y + 4);
+      ctx.lineTo(position.x - 4, position.y);
+      ctx.closePath();
       ctx.fill();
+      ctx.restore();
     }
   }
 
