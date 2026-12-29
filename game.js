@@ -103,6 +103,7 @@
   let activeLevel = levels[0];
   let runtime = { gears: [], shutters: [], nodes: [] };
   let nearbyShutterId = null;
+  let selectedNodeId = null;
   let score = 0;
   let remaining = activeLevel.timerSeconds;
   let previousTime = 0;
@@ -143,9 +144,10 @@
     activeLevel = levels[stageIndex];
     runtime = {
       gears: activeLevel.gears.map(device => ({ ...device, angle: device.startAngle })),
-      shutters: activeLevel.shutterDiscs.map(device => ({ ...device, angle: device.startAngle })),
+      shutters: activeLevel.shutterDiscs.map(device => ({ ...device, angle: device.startAngle, flash: 0 })),
       nodes: activeLevel.stroboscopeNodes.map(node => ({ ...node, flash: 0 }))
     };
+    selectedNodeId = runtime.nodes.length ? runtime.nodes[0].id : null;
     remaining = activeLevel.timerSeconds;
     moves = 0;
     stageNameLabel.textContent = activeLevel.name.toUpperCase();
@@ -182,7 +184,8 @@
       const shutter = runtime.shutters.find(item => item.id === node.shutterId);
       if (!shutter) return `${node.label} disconnected`;
       const stateLabel = angleDistance(shutter.angle, shutter.targetAngle) < 1 ? "active" : "inactive";
-      return `${node.label} ${stateLabel}, aim ${shutter.targetAngle} degrees`;
+      const selectedLabel = node.id === selectedNodeId ? ", selected" : "";
+      return `${node.label} ${stateLabel}, aim ${shutter.targetAngle} degrees${selectedLabel}`;
     });
     canvas.setAttribute(
       "aria-label",
@@ -229,7 +232,40 @@
       announcement.textContent = "Move close to a shutter disc to activate its stroboscope node.";
       return;
     }
-    rotateDevice(target.shutter.id);
+    rotateAndFlashShutter(target.shutter);
+  }
+
+  function selectNode(nodeId) {
+    const node = runtime.nodes.find(item => item.id === nodeId);
+    if (!node) return null;
+    selectedNodeId = node.id;
+    updateAlignedCount();
+    announcement.textContent = `${node.label} selected. Flash its linked shutter with Space or F.`;
+    return node;
+  }
+
+  function flashNode(nodeId) {
+    if (state !== "playing") return;
+    const node = runtime.nodes.find(item => item.id === nodeId);
+    if (!node) return;
+    const shutter = runtime.shutters.find(item => item.id === node.shutterId);
+    if (!shutter) return;
+
+    selectedNodeId = node.id;
+    node.flash = 1;
+    shutter.flash = 1;
+    updateAlignedCount();
+    announcement.textContent = `${shutter.label} flashed toward ${node.label}. Aim at ${shutter.targetAngle} degrees.`;
+  }
+
+  function flashSelectedNode() {
+    if (selectedNodeId) flashNode(selectedNodeId);
+  }
+
+  function rotateAndFlashShutter(shutter) {
+    if (!shutter || state !== "playing") return;
+    flashNode(shutter.nodeId);
+    rotateDevice(shutter.id);
   }
 
   function finishStage() {
@@ -283,6 +319,7 @@
     elapsed += dt;
     updatePlayer(dt);
     for (const node of runtime.nodes) node.flash = Math.max(0, node.flash - dt * 1.8);
+    for (const shutter of runtime.shutters) shutter.flash = Math.max(0, shutter.flash - dt * 5);
     updateInteractionPrompt();
     if (state === "playing") {
       remaining = Math.max(0, remaining - dt);
@@ -575,6 +612,7 @@
       const y = node.y * height;
       const radius = 8 * deviceScale();
       const aligned = angleDistance(shutter.angle, shutter.targetAngle) < 1;
+      const selected = node.id === selectedNodeId;
       const pulse = .35 + .25 * (Math.sin(elapsed * 3 + x) + 1) + node.flash * .4;
       const color = aligned ? "183, 226, 155" : "230, 199, 128";
 
@@ -603,8 +641,15 @@
       ctx.lineWidth = 2;
       ctx.stroke();
       if (node.surface === "jade-table") {
-        drawJadeTableNode(node, shutter, x, y, radius, aligned, color, pulse);
+        drawJadeTableNode(node, shutter, x, y, radius, aligned, selected, color, pulse);
       } else {
+        if (selected) {
+          ctx.beginPath();
+          ctx.arc(x, y, radius * 1.65, 0, Math.PI * 2);
+          ctx.strokeStyle = "#f3d996";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
         ctx.fillStyle = `rgba(${color},${Math.min(1, .55 + pulse * .4)})`;
         ctx.beginPath();
         ctx.arc(x, y, radius * .35, 0, Math.PI * 2);
@@ -618,7 +663,7 @@
     }
   }
 
-  function drawJadeTableNode(node, shutter, x, y, radius, aligned, color, pulse) {
+  function drawJadeTableNode(node, shutter, x, y, radius, aligned, selected, color, pulse) {
     const scale = deviceScale();
     const halfWidth = 24 * scale;
     const tableTop = y + 3 * scale;
@@ -636,12 +681,19 @@
     ctx.closePath();
     ctx.fill();
     ctx.fillStyle = aligned ? "#50785a" : "#304b3b";
-    ctx.strokeStyle = `rgba(${color},${Math.min(1, .62 + pulse * .35)})`;
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = selected ? "#f3d996" : `rgba(${color},${Math.min(1, .62 + pulse * .35)})`;
+    ctx.lineWidth = selected ? 2.5 : 1.5;
     ctx.beginPath();
     ctx.ellipse(x, tableTop, halfWidth, 8 * scale, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    if (selected) {
+      ctx.beginPath();
+      ctx.ellipse(x, tableTop, halfWidth + 4 * scale, 11 * scale, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(243, 217, 150, .82)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
     ctx.beginPath();
     ctx.arc(x, y, radius * .42, 0, Math.PI * 2);
     ctx.fillStyle = aligned ? "#a4e0a1" : "#58775c";
@@ -660,6 +712,39 @@
     ctx.fillText(aligned ? "ACTIVE" : "INACTIVE", x, y + 20 * scale);
     ctx.fillStyle = "#e4c77e";
     ctx.fillText(`AIM ${Math.round(shutter.targetAngle)}°`, x, y + 28 * scale);
+  }
+
+  function drawShutterFlashes() {
+    for (const shutter of runtime.shutters) {
+      if (shutter.flash <= 0) continue;
+      const node = runtime.nodes.find(item => item.id === shutter.nodeId);
+      if (!node) continue;
+
+      const startX = shutter.x * width;
+      const startY = shutter.y * height;
+      const endX = node.x * width;
+      const endY = node.y * height;
+      const flash = shutter.flash;
+      const beam = ctx.createLinearGradient(startX, startY, endX, endY);
+      beam.addColorStop(0, `rgba(255, 246, 202, ${.82 * flash})`);
+      beam.addColorStop(1, `rgba(174, 237, 177, ${.65 * flash})`);
+      ctx.save();
+      ctx.strokeStyle = beam;
+      ctx.lineWidth = (2 + 3 * flash) * deviceScale();
+      ctx.lineCap = "round";
+      ctx.shadowColor = "#e9f4c2";
+      ctx.shadowBlur = 12 * flash;
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      ctx.lineTo(endX, endY);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(endX, endY, (7 + 15 * (1 - flash)) * deviceScale(), 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(230, 246, 196, ${.7 * flash})`;
+      ctx.lineWidth = 2 * deviceScale();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function targetFor(device) {
@@ -903,6 +988,7 @@
     drawCounterweights();
     drawStroboscopeNodes();
     drawMechanism();
+    drawShutterFlashes();
     drawPlayer();
     drawMotes();
   }
@@ -922,6 +1008,16 @@
     const bounds = canvas.getBoundingClientRect();
     const px = event.clientX - bounds.left;
     const py = event.clientY - bounds.top;
+
+    const node = runtime.nodes.find(item => {
+      const radius = Math.max(24 * deviceScale(), 20);
+      return Math.hypot(item.x * width - px, item.y * height - py) <= radius;
+    });
+    if (node) {
+      flashNode(node.id);
+      return;
+    }
+
     let nearestId = null;
     let nearestDistance = Infinity;
 
@@ -937,7 +1033,9 @@
     }
 
     if (!nearestId) return;
-    rotateDevice(nearestId);
+    const shutter = runtime.shutters.find(item => item.id === nearestId);
+    if (shutter) rotateAndFlashShutter(shutter);
+    else rotateDevice(nearestId);
     motes.push(...Array.from({ length: 8 }, () => ({
       x: px,
       y: py,
@@ -953,7 +1051,10 @@
   document.querySelector("#retry-button").addEventListener("click", startGame);
   controls.addEventListener("click", event => {
     const button = event.target.closest("[data-device]");
-    if (button) rotateDevice(button.dataset.device);
+    if (!button) return;
+    const shutter = runtime.shutters.find(item => item.id === button.dataset.device);
+    if (shutter) rotateAndFlashShutter(shutter);
+    else rotateDevice(button.dataset.device);
   });
   window.addEventListener("keydown", event => {
     if (state !== "playing") return;
@@ -961,6 +1062,17 @@
     if (key === "e") {
       event.preventDefault();
       if (!event.repeat) activateNearbyShutter();
+      return;
+    }
+    if (key === "1" || key === "2") {
+      event.preventDefault();
+      const node = runtime.nodes[Number(key) - 1];
+      if (node) selectNode(node.id);
+      return;
+    }
+    if (key === "f" || key === " ") {
+      event.preventDefault();
+      if (!event.repeat) flashSelectedNode();
       return;
     }
     const direction = movementKeys[key];

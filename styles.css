@@ -237,6 +237,7 @@ h1 em, h2 em { color: var(--jade); font-weight: 400; }
   letter-spacing: .17em;
 }
 .puzzle-controls > p span { color: var(--gold); }
+.puzzle-controls > .control-subhint { margin-top: -5px; color: rgb(235 231 211 / 66%); }
 .control-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .control-buttons button {
   display: inline-flex;
