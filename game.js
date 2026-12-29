@@ -89,6 +89,7 @@
   ];
   const playArea = { left: .08, right: .92, top: .25, bottom: .76 };
   const motes = [];
+  const fogLayers = [];
   const movement = new Set();
   const movementKeys = {
     w: "up",
@@ -820,12 +821,33 @@
       const x = baseX + drift;
       const y = height * (.38 + ((i * .37) % .42));
       const radius = width * (.12 + (i % 3) * .035);
+      const layer = fogLayers[i] || (fogLayers[i] = {});
+      layer.x = x;
+      layer.y = y;
+      layer.radius = radius;
       const haze = ctx.createRadialGradient(x, y, 0, x, y, radius);
       haze.addColorStop(0, `rgba(${color},${fog.opacity})`);
       haze.addColorStop(1, `rgba(${color},0)`);
       ctx.fillStyle = haze;
       ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
     }
+    fogLayers.length = layers;
+  }
+
+  function fogObscurationAt(x, y) {
+    const fog = activeLevel.fog;
+    const distance = Math.hypot(x - player.x * width, y - player.y * height);
+    const nearDistance = Math.min(width, height) * .16;
+    const farDistance = Math.max(width, height) * .48;
+    const distanceFactor = Math.max(0, Math.min(1, (distance - nearDistance) / (farDistance - nearDistance)));
+    if (!distanceFactor) return 0;
+
+    let coverage = 0;
+    for (const layer of fogLayers) {
+      const spread = Math.hypot(x - layer.x, y - layer.y) / layer.radius;
+      if (spread < 1) coverage += fog.opacity * (1 - spread);
+    }
+    return Math.min(.72, coverage * 2.2) * distanceFactor;
   }
 
   function drawCounterweights() {
@@ -1036,6 +1058,7 @@
     const target = targetFor(device);
     const aligned = angleDistance(device.angle, device.targetAngle) < 1;
     ctx.save();
+    ctx.globalAlpha = 1 - fogObscurationAt(target.x, target.y);
     ctx.translate(target.x, target.y);
     ctx.rotate(target.angle);
     ctx.fillStyle = aligned ? "#b6d5aa" : "#e4c77e";
