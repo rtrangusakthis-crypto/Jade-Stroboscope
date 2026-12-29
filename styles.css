@@ -289,6 +289,9 @@ h1 em, h2 em { color: var(--jade); font-weight: 400; }
 .score-line { color: var(--gold); }
 .end-screen h2 { font-size: clamp(39px, 6vw, 65px); }
 .end-screen .intro strong { color: var(--jade); font-size: 18px; font-weight: 500; }
+.end-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.end-actions .start-button { justify-content: center; gap: 10px; }
+.end-actions .secondary-action { border-color: rgb(211 200 169 / 36%); background: rgb(19 35 29 / 56%); }
 
 .footer-note {
   bottom: 5%;

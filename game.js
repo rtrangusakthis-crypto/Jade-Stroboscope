@@ -407,7 +407,7 @@
 
     document.querySelector("#level-score").textContent = String(award);
     showState("levelComplete");
-    announcement.textContent = `${activeLevel.name} aligned. You earned ${award} points. Continue to the inner court.`;
+    announcement.textContent = `Level one complete. Moon Gate cleared: both gears aligned and both safe gaps reached. You earned ${award} points. Restart level one or continue to level two.`;
   }
 
   function loseGame() {
@@ -1321,6 +1321,7 @@
 
   document.querySelector("#start-button").addEventListener("click", startGame);
   document.querySelector("#next-level-button").addEventListener("click", continueToNextStage);
+  document.querySelector("#restart-level-one-button").addEventListener("click", startGame);
   document.querySelector("#play-again-button").addEventListener("click", startGame);
   document.querySelector("#retry-button").addEventListener("click", startGame);
   controls.addEventListener("click", event => {
