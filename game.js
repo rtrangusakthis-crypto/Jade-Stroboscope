@@ -165,7 +165,6 @@
       player.vy = 0;
       nearbyShutterId = null;
       interactionPrompt.hidden = true;
-      flashFeedback.hidden = true;
       flashFeedbackRemaining = 0;
     }
   }
@@ -187,13 +186,14 @@
     };
     reachedGapIds = new Set();
     flashFeedbackRemaining = 0;
-    flashFeedback.hidden = true;
     updateGapProgressIndicator();
     for (const button of controls.querySelectorAll('[data-device^="gear-"]')) {
       button.hidden = !runtime.gears.some(gear => gear.id === button.dataset.device);
     }
     constrainRuntimeDevices();
     selectedNodeId = runtime.nodes.length ? runtime.nodes[0].id : null;
+    flashFeedback.textContent = "PLAYER · READY · SELECT NODE 1 / 2";
+    flashFeedback.dataset.kind = "neutral";
     remaining = activeLevel.timerSeconds;
     moves = 0;
     stageNameLabel.textContent = activeLevel.name.toUpperCase();
@@ -266,10 +266,37 @@
   }
 
   function showFlashFeedback(message, kind) {
-    flashFeedback.textContent = message;
+    flashFeedback.textContent = `PLAYER · ${message}`;
     flashFeedback.dataset.kind = kind;
-    flashFeedback.hidden = false;
     flashFeedbackRemaining = 2.4;
+  }
+
+  function updateHudPlayerStatus() {
+    if (state !== "playing" || flashFeedbackRemaining > 0) return;
+
+    let status;
+    if (Math.hypot(player.vx, player.vy) > 16) {
+      status = "PLAYER · MOVING";
+    } else {
+      const nearby = nearestShutter();
+      if (nearby) {
+        status = `PLAYER · NEAR ${nearby.shutter.label} · E TO ACTIVATE`;
+      } else {
+        const node = runtime.nodes.find(item => item.id === selectedNodeId);
+        const shutter = node && runtime.shutters.find(item => item.id === node.shutterId);
+        if (!node || !shutter) {
+          status = "PLAYER · READY · SELECT NODE 1 / 2";
+        } else {
+          const aligned = angleDistance(shutter.angle, shutter.targetAngle) < 1;
+          status = `PLAYER · ${node.label} SELECTED · ${aligned ? "READY TO FLASH" : `ALIGN ${shutter.label}`}`;
+        }
+      }
+    }
+
+    if (flashFeedback.textContent !== status || flashFeedback.dataset.kind !== "neutral") {
+      flashFeedback.textContent = status;
+      flashFeedback.dataset.kind = "neutral";
+    }
   }
 
   function tryFinishStage() {
@@ -371,7 +398,7 @@
     updateAlignedCount();
     if (fogObscurationAt(node.x * width, node.y * height) >= fogBlockThreshold) {
       announcement.textContent = `${node.label} is obscured by drifting fog. Switch to the other node or wait for a clear view.`;
-      showFlashFeedback(`${node.label} BLOCKED BY FOG · SWITCH NODES OR WAIT`, "fog");
+      showFlashFeedback(`${node.label} FOGGED · SWITCH OR WAIT`, "fog");
       return false;
     }
     node.flash = 1;
@@ -468,11 +495,11 @@
     updatePlayer(dt);
     if (flashFeedbackRemaining > 0) {
       flashFeedbackRemaining = Math.max(0, flashFeedbackRemaining - dt);
-      if (flashFeedbackRemaining === 0) flashFeedback.hidden = true;
     }
     for (const node of runtime.nodes) node.flash = Math.max(0, node.flash - dt * 1.8);
     for (const shutter of runtime.shutters) shutter.flash = Math.max(0, shutter.flash - dt * 5);
     updateInteractionPrompt();
+    updateHudPlayerStatus();
     if (state === "playing") {
       remaining = Math.max(0, remaining - dt);
       timeLabel.textContent = String(Math.ceil(remaining));
