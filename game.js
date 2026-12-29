@@ -35,8 +35,8 @@
         { id: "shutter-b", label: "SHUTTER II", nodeId: "strobe-b", x: .6, y: .67, radius: 26, blades: 4, startAngle: 300, targetAngle: 60 }
       ],
       stroboscopeNodes: [
-        { id: "strobe-a", label: "NODE I", x: .33, y: .67, shutterId: "shutter-a" },
-        { id: "strobe-b", label: "NODE II", x: .67, y: .67, shutterId: "shutter-b" }
+        { id: "strobe-a", label: "NODE I", surface: "jade-table", x: .29, y: .67, shutterId: "shutter-a" },
+        { id: "strobe-b", label: "NODE II", surface: "jade-table", x: .71, y: .67, shutterId: "shutter-b" }
       ],
       targetIndicators: [
         { targetId: "gear-a", x: .32, y: .49 },
@@ -178,6 +178,16 @@
 
   function updateAlignedCount() {
     alignedLabel.textContent = `${alignedDevices().length} / ${runtime.gears.length + runtime.shutters.length}`;
+    const nodeStates = runtime.nodes.map(node => {
+      const shutter = runtime.shutters.find(item => item.id === node.shutterId);
+      if (!shutter) return `${node.label} disconnected`;
+      const stateLabel = angleDistance(shutter.angle, shutter.targetAngle) < 1 ? "active" : "inactive";
+      return `${node.label} ${stateLabel}, aim ${shutter.targetAngle} degrees`;
+    });
+    canvas.setAttribute(
+      "aria-label",
+      `A moonlit garden with gears, shutters, and stroboscope nodes. ${nodeStates.join("; ")}.`
+    );
   }
 
   function nearestShutter() {
@@ -188,10 +198,12 @@
     let nearestDistance = Infinity;
 
     for (const shutter of runtime.shutters) {
-      const distance = Math.hypot(shutter.x * width - playerX, shutter.y * height - playerY);
+      const node = runtime.nodes.find(item => item.id === shutter.nodeId);
+      const anchor = node && node.surface === "jade-table" ? node : shutter;
+      const distance = Math.hypot(anchor.x * width - playerX, anchor.y * height - playerY);
       const range = Math.max(shutter.radius * deviceScale() + playerRadius() + 14, 42);
       if (distance <= range && distance < nearestDistance) {
-        nearest = shutter;
+        nearest = { shutter, anchor };
         nearestDistance = distance;
       }
     }
@@ -199,24 +211,25 @@
   }
 
   function updateInteractionPrompt() {
-    const shutter = nearestShutter();
+    const target = nearestShutter();
+    const shutter = target ? target.shutter : null;
     if ((shutter && shutter.id) === nearbyShutterId) return;
     nearbyShutterId = shutter ? shutter.id : null;
     interactionPrompt.hidden = !shutter;
-    if (!shutter) return;
+    if (!target) return;
 
     interactionLabel.textContent = `ACTIVATE ${shutter.label}`;
-    interactionPrompt.style.left = `${shutter.x * 100}%`;
-    interactionPrompt.style.top = `${shutter.y * 100}%`;
+    interactionPrompt.style.left = `${target.anchor.x * 100}%`;
+    interactionPrompt.style.top = `${target.anchor.y * 100}%`;
   }
 
   function activateNearbyShutter() {
-    const shutter = nearestShutter();
-    if (!shutter) {
+    const target = nearestShutter();
+    if (!target) {
       announcement.textContent = "Move close to a shutter disc to activate its stroboscope node.";
       return;
     }
-    rotateDevice(shutter.id);
+    rotateDevice(target.shutter.id);
   }
 
   function finishStage() {
@@ -589,17 +602,64 @@
       ctx.strokeStyle = `rgba(${color},${Math.min(1, .6 + pulse * .4)})`;
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = `rgba(${color},${Math.min(1, .55 + pulse * .4)})`;
-      ctx.beginPath();
-      ctx.arc(x, y, radius * .35, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = aligned ? "#cde0b0" : "rgba(239, 230, 202, .88)";
-      ctx.font = `600 ${Math.max(7, 7 * deviceScale())}px "Segoe UI", sans-serif`;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(node.label, x, y - radius - 7 * deviceScale());
+      if (node.surface === "jade-table") {
+        drawJadeTableNode(node, shutter, x, y, radius, aligned, color, pulse);
+      } else {
+        ctx.fillStyle = `rgba(${color},${Math.min(1, .55 + pulse * .4)})`;
+        ctx.beginPath();
+        ctx.arc(x, y, radius * .35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = aligned ? "#cde0b0" : "rgba(239, 230, 202, .88)";
+        ctx.font = `600 ${Math.max(7, 7 * deviceScale())}px "Segoe UI", sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(node.label, x, y - radius - 7 * deviceScale());
+      }
     }
+  }
+
+  function drawJadeTableNode(node, shutter, x, y, radius, aligned, color, pulse) {
+    const scale = deviceScale();
+    const halfWidth = 24 * scale;
+    const tableTop = y + 3 * scale;
+
+    ctx.fillStyle = "rgba(13, 21, 17, .55)";
+    ctx.beginPath();
+    ctx.ellipse(x, y + 13 * scale, halfWidth, 6 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#34483a";
+    ctx.beginPath();
+    ctx.moveTo(x - 15 * scale, tableTop);
+    ctx.lineTo(x + 15 * scale, tableTop);
+    ctx.lineTo(x + 12 * scale, y + 12 * scale);
+    ctx.lineTo(x - 12 * scale, y + 12 * scale);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = aligned ? "#50785a" : "#304b3b";
+    ctx.strokeStyle = `rgba(${color},${Math.min(1, .62 + pulse * .35)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, tableTop, halfWidth, 8 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, radius * .42, 0, Math.PI * 2);
+    ctx.fillStyle = aligned ? "#a4e0a1" : "#58775c";
+    ctx.fill();
+    ctx.strokeStyle = "#d7bd85";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    ctx.fillStyle = aligned ? "#cde0b0" : "rgba(239, 230, 202, .9)";
+    ctx.font = `600 ${Math.max(7, 8 * scale)}px "Segoe UI", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(node.label, x, y - radius - 8 * scale);
+    ctx.fillStyle = aligned ? "#b6d5aa" : "rgba(227, 213, 177, .86)";
+    ctx.font = `600 ${Math.max(7, 7 * scale)}px "Segoe UI", sans-serif`;
+    ctx.fillText(aligned ? "ACTIVE" : "INACTIVE", x, y + 20 * scale);
+    ctx.fillStyle = "#e4c77e";
+    ctx.fillText(`AIM ${Math.round(shutter.targetAngle)}°`, x, y + 28 * scale);
   }
 
   function targetFor(device) {
