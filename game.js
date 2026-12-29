@@ -571,6 +571,7 @@
     );
     player.x = position.x / width;
     player.y = position.y / height;
+    if (position.counterweightContact) showFlashFeedback("STONE CONTACT · AVOID ROUTE", "warning");
 
     if (horizontal) player.facing = Math.sign(horizontal);
     if (Math.hypot(player.vx, player.vy) > 5) player.walkTime += dt * 12;
@@ -624,7 +625,7 @@
     const counterweightObstacles = activeLevel.counterweightPaths
       .map((path, index) => counterweightPosition(path, index))
       .filter(position => position)
-      .map(position => ({ x: position.x, y: position.y, radius: position.radius }));
+      .map(position => ({ x: position.x, y: position.y, radius: position.radius, counterweight: true }));
     const obstacles = [
       ...runtime.gears
         .filter(gear => !isPlayerInGearPassage(gear, x, y, playerSize))
@@ -644,6 +645,7 @@
         .map(node => ({ x: node.x * width, y: node.y * height, radius: 24 * scale }))
     ];
 
+    let counterweightContact = false;
     for (let pass = 0; pass < 2; pass++) {
       for (const obstacle of obstacles) {
         let dx = x - obstacle.x;
@@ -651,6 +653,7 @@
         let distance = Math.hypot(dx, dy);
         const minimumDistance = playerSize + obstacle.radius;
         if (distance >= minimumDistance) continue;
+        if (obstacle.counterweight) counterweightContact = true;
         if (distance === 0) {
           dx = 0;
           dy = -1;
@@ -670,7 +673,8 @@
 
     return {
       x: Math.min(maxX, Math.max(minX, x)),
-      y: Math.min(maxY, Math.max(minY, y))
+      y: Math.min(maxY, Math.max(minY, y)),
+      counterweightContact
     };
   }
 

@@ -243,6 +243,10 @@ h1 em, h2 em { color: var(--jade); font-weight: 400; }
   border-color: rgb(190 231 167 / 58%);
   color: #cde0b0;
 }
+.game-hud > .flash-feedback[data-kind="warning"] {
+  border-color: rgb(244 183 122 / 68%);
+  color: #f4c18b;
+}
 .game-hud > .flash-feedback[data-kind="fog"] {
   border-color: rgb(185 205 185 / 62%);
   color: #d3ddce;
