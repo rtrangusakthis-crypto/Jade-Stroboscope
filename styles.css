@@ -247,12 +247,12 @@ h1 em, h2 em { color: var(--jade); font-weight: 400; }
 .control-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .control-buttons button {
   display: inline-flex;
-  min-width: 105px;
+  min-width: 90px;
   height: 34px;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 0 10px;
+  gap: 8px;
+  padding: 0 7px;
   border: 1px solid rgb(211 200 169 / 32%);
   background: rgb(37 52 41 / 77%);
   color: #e9e7d8;

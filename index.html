@@ -33,7 +33,7 @@
 
       <section class="game-hud" id="game-hud" aria-label="Game status" hidden>
         <div class="hud-stat hud-stage"><span class="hud-label" id="stage-name">STAGE 1</span><strong id="stage-number">01 / 02</strong></div>
-        <div class="hud-stat hud-align"><span class="hud-label">ALIGNED</span><strong id="aligned-count">0 / 5</strong></div>
+        <div class="hud-stat hud-align"><span class="hud-label">ALIGNED</span><strong id="aligned-count">0 / 4</strong></div>
         <div class="gap-progress" id="gap-progress" role="progressbar" aria-label="Safe gaps reached" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0" aria-valuetext="0 of 2 safe gaps reached">
           <div class="gap-progress-label"><span class="hud-label">SAFE GAPS</span><span id="gap-count">0 / 2</span></div>
           <div class="gap-progress-track"><div class="gap-progress-fill" id="gap-progress-fill"></div></div>
@@ -49,11 +49,13 @@
       <section class="puzzle-controls" id="puzzle-controls" aria-label="Rotate gears and shutters" hidden>
         <p>MOVE: WASD / ARROWS <span>·</span> SELECT NODE: 1 / 2</p>
         <p class="control-subhint">CLICK NODE OR SPACE / F TO FLASH <span>·</span> E NEAR TABLE</p>
-        <p class="crossing-hint">ALIGN SHUTTER · FLASH NODE · REACH THE OPEN GREEN GAP</p>
+        <p class="crossing-hint" id="stage-instruction">ALIGN SHUTTER · FLASH NODE · REACH THE OPEN GREEN GAP</p>
         <div class="control-buttons">
           <button type="button" data-device="gear-a" aria-label="Rotate gear one clockwise"><span>GEAR I</span><strong>↻</strong></button>
           <button type="button" data-device="gear-b" aria-label="Rotate gear two clockwise"><span>GEAR II</span><strong>↻</strong></button>
           <button type="button" data-device="gear-c" aria-label="Rotate gear three clockwise"><span>GEAR III</span><strong>↻</strong></button>
+          <button type="button" data-device="gear-d" aria-label="Rotate gear four clockwise"><span>GEAR IV</span><strong>↻</strong></button>
+          <button type="button" data-device="gear-e" aria-label="Rotate gear five clockwise"><span>GEAR V</span><strong>↻</strong></button>
           <button type="button" data-device="shutter-a" aria-label="Rotate shutter one clockwise"><span>SHUTTER I</span><strong>↻</strong></button>
           <button type="button" data-device="shutter-b" aria-label="Rotate shutter two clockwise"><span>SHUTTER II</span><strong>↻</strong></button>
         </div>

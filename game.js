@@ -24,6 +24,7 @@
   const gapCountLabel = document.querySelector("#gap-count");
   const gapProgressFill = document.querySelector("#gap-progress-fill");
   const flashFeedback = document.querySelector("#flash-feedback");
+  const stageInstruction = document.querySelector("#stage-instruction");
   const levels = [
     {
       name: "Moon Gate",
@@ -55,30 +56,35 @@
       timerSeconds: 80,
       score: { completion: 900, timeBonusPerSecond: 12, movePenalty: 8 },
       gears: [
-        { id: "gear-a", label: "GEAR I", x: .3, y: .47, radius: 34, teeth: 12, spinSpeed: -480, freezeDuration: 1.35, gapWidth: 82, startAngle: 270, targetAngle: 60 },
-        { id: "gear-b", label: "GEAR II", x: .5, y: .47, radius: 39, teeth: 16, spinSpeed: 540, freezeDuration: 1.35, gapWidth: 82, startAngle: 60, targetAngle: 150 },
-        { id: "gear-c", label: "GEAR III", x: .7, y: .47, radius: 34, teeth: 12, spinSpeed: -420, freezeDuration: 1.35, gapWidth: 82, startAngle: 330, targetAngle: 120 }
+        { id: "gear-a", label: "GEAR I", x: .14, y: .49, radius: 30, teeth: 12, spinSpeed: -480, freezeDuration: 1.45, gapWidth: 78, startAngle: 270, targetAngle: 60 },
+        { id: "gear-b", label: "GEAR II", x: .32, y: .49, radius: 32, teeth: 14, spinSpeed: 510, freezeDuration: 1.45, gapWidth: 78, startAngle: 60, targetAngle: 150 },
+        { id: "gear-c", label: "GEAR III", x: .5, y: .49, radius: 36, teeth: 16, spinSpeed: -540, freezeDuration: 1.45, gapWidth: 78, startAngle: 330, targetAngle: 90 },
+        { id: "gear-d", label: "GEAR IV", x: .68, y: .49, radius: 32, teeth: 14, spinSpeed: 570, freezeDuration: 1.45, gapWidth: 78, startAngle: 120, targetAngle: 240 },
+        { id: "gear-e", label: "GEAR V", x: .86, y: .49, radius: 30, teeth: 12, spinSpeed: -600, freezeDuration: 1.45, gapWidth: 78, startAngle: 210, targetAngle: 30 }
       ],
       shutterDiscs: [
-        { id: "shutter-a", label: "SHUTTER I", nodeId: "strobe-a", x: .4, y: .66, radius: 27, blades: 4, startAngle: 210, targetAngle: 0 },
-        { id: "shutter-b", label: "SHUTTER II", nodeId: "strobe-b", x: .6, y: .66, radius: 27, blades: 5, startAngle: 90, targetAngle: 210 }
+        { id: "shutter-a", label: "SHUTTER I", nodeId: "strobe-a", x: .25, y: .66, radius: 27, blades: 4, startAngle: 210, targetAngle: 0 },
+        { id: "shutter-b", label: "SHUTTER II", nodeId: "strobe-b", x: .75, y: .66, radius: 27, blades: 5, startAngle: 90, targetAngle: 210 }
       ],
       stroboscopeNodes: [
-        { id: "strobe-a", label: "NODE I", x: .33, y: .66, shutterId: "shutter-a", gearId: "gear-a" },
-        { id: "strobe-b", label: "NODE II", x: .67, y: .66, shutterId: "shutter-b", gearId: "gear-c" }
+        { id: "strobe-a", label: "NODE I", surface: "jade-table", x: .14, y: .66, shutterId: "shutter-a", gearId: "gear-a", requiresProximity: true },
+        { id: "strobe-b", label: "NODE II", surface: "jade-table", x: .86, y: .66, shutterId: "shutter-b", gearId: "gear-e", requiresProximity: true }
       ],
       targetIndicators: [
-        { targetId: "gear-a", x: .3, y: .47 },
-        { targetId: "gear-b", x: .5, y: .47 },
-        { targetId: "gear-c", x: .7, y: .47 },
-        { targetId: "shutter-a", x: .4, y: .66 },
-        { targetId: "shutter-b", x: .6, y: .66 }
+        { targetId: "gear-a", x: .14, y: .49 },
+        { targetId: "gear-b", x: .32, y: .49 },
+        { targetId: "gear-c", x: .5, y: .49 },
+        { targetId: "gear-d", x: .68, y: .49 },
+        { targetId: "gear-e", x: .86, y: .49 },
+        { targetId: "shutter-a", x: .25, y: .66 },
+        { targetId: "shutter-b", x: .75, y: .66 }
       ],
       counterweightPaths: [
         { id: "left-weight", speed: .2, points: [{ x: .17, y: .28 }, { x: .22, y: .39 }, { x: .19, y: .56 }, { x: .25, y: .61 }] },
         { id: "right-weight", speed: .24, points: [{ x: .83, y: .28 }, { x: .78, y: .4 }, { x: .81, y: .55 }, { x: .75, y: .61 }] }
       ],
-      fog: { density: .76, opacity: .23, drift: .038, color: "#a9c2aa" }
+      fog: { density: .76, opacity: .23, drift: .038, color: "#a9c2aa" },
+      instruction: "REACH FAR-SIDE NODE · ALIGN SHUTTER · FLASH · CROSS GREEN GAP"
     }
   ];
   const playArea = { left: .08, right: .92, top: .25, bottom: .76 };
@@ -189,6 +195,7 @@
     remaining = activeLevel.timerSeconds;
     moves = 0;
     stageNameLabel.textContent = activeLevel.name.toUpperCase();
+    stageInstruction.textContent = activeLevel.instruction || "ALIGN SHUTTER · FLASH NODE · REACH THE OPEN GREEN GAP";
     stageNumberLabel.textContent = `${String(stageIndex + 1).padStart(2, "0")} / ${String(levels.length).padStart(2, "0")}`;
     timeLabel.textContent = String(remaining);
     timerFill.style.transform = "scaleX(1)";
@@ -334,7 +341,11 @@
       announcement.textContent = "Move close to a shutter disc to activate its stroboscope node.";
       return;
     }
-    rotateAndFlashShutter(target.shutter);
+    if (angleDistance(target.shutter.angle, target.shutter.targetAngle) < 1) {
+      flashNode(target.shutter.nodeId);
+    } else {
+      rotateAndFlashShutter(target.shutter);
+    }
   }
 
   function selectNode(nodeId) {
@@ -347,27 +358,39 @@
   }
 
   function flashNode(nodeId) {
-    if (state !== "playing") return;
+    if (state !== "playing") return false;
     const node = runtime.nodes.find(item => item.id === nodeId);
-    if (!node) return;
+    if (!node) return false;
     const shutter = runtime.shutters.find(item => item.id === node.shutterId);
-    if (!shutter) return;
+    if (!shutter) return false;
 
     selectedNodeId = node.id;
+    updateAlignedCount();
+    if (node.requiresProximity) {
+      const distance = Math.hypot(
+        player.x * width - node.x * width,
+        player.y * height - node.y * height
+      );
+      const range = Math.max(shutter.radius * deviceScale() + playerRadius() + 14, 42);
+      if (distance > range) {
+        announcement.textContent = `${node.label} is on the far side. Move close to its jade table to flash it.`;
+        showFlashFeedback(`${node.label} FAR SIDE · MOVE CLOSER TO FLASH`, "miss");
+        return false;
+      }
+    }
     node.flash = 1;
     shutter.flash = 1;
-    updateAlignedCount();
     if (angleDistance(shutter.angle, shutter.targetAngle) >= 1) {
       announcement.textContent = `${shutter.label} missed ${node.label}. Aim at ${shutter.targetAngle} degrees before flashing again.`;
       showFlashFeedback(`${shutter.label} MISSED · ALIGN TO ${shutter.targetAngle}°`, "miss");
-      return;
+      return false;
     }
 
     const gear = runtime.gears.find(item => item.id === node.gearId);
     if (!gear) {
       announcement.textContent = `${node.label} has no linked gear.`;
       showFlashFeedback(`${node.label} HAS NO LINKED GEAR`, "miss");
-      return;
+      return false;
     }
     const dx = player.x * width - gear.x * width;
     const dy = player.y * height - gear.y * height;
@@ -377,6 +400,7 @@
     updateAlignedCount();
     announcement.textContent = `${shutter.label} hit ${node.label}. ${gear.label} is frozen; its safe boarding gap is open.`;
     showFlashFeedback(`${gear.label} FROZEN · SAFE GAP OPEN`, "success");
+    return true;
   }
 
   function flashSelectedNode() {
@@ -386,8 +410,7 @@
   function rotateAndFlashShutter(shutter) {
     if (!shutter || state !== "playing") return;
     rotateDevice(shutter.id, true);
-    flashNode(shutter.nodeId);
-    tryFinishStage();
+    if (flashNode(shutter.nodeId)) tryFinishStage();
   }
 
   function finishStage() {
@@ -420,7 +443,7 @@
     stageIndex++;
     loadStage();
     showState("playing");
-    announcement.textContent = `Stage two, ${activeLevel.name}. Align all five gold indicators before time runs out.`;
+    announcement.textContent = `Stage two, ${activeLevel.name}. Align all ${runtime.gears.length + runtime.shutters.length} gold indicators and reach both far-side safe gaps before time runs out.`;
   }
 
   function rotateDevice(id, deferCompletion) {
