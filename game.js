@@ -67,8 +67,8 @@
         { id: "shutter-b", label: "SHUTTER II", nodeId: "strobe-b", x: .75, y: .7, radius: 27, blades: 5, startAngle: 90, targetAngle: 210 }
       ],
       stroboscopeNodes: [
-        { id: "strobe-a", label: "NODE I", surface: "jade-table", x: .14, y: .72, shutterId: "shutter-a", gearId: "gear-a", requiresProximity: true },
-        { id: "strobe-b", label: "NODE II", surface: "jade-table", x: .86, y: .72, shutterId: "shutter-b", gearId: "gear-e", requiresProximity: true }
+        { id: "strobe-a", label: "NODE I", surface: "jade-table", x: .14, y: .72, shutterId: "shutter-a", gearId: "gear-a" },
+        { id: "strobe-b", label: "NODE II", surface: "jade-table", x: .86, y: .72, shutterId: "shutter-b", gearId: "gear-e" }
       ],
       targetIndicators: [
         { targetId: "gear-a", x: .14, y: .49 },
@@ -121,6 +121,7 @@
 
   const normalizeAngle = angle => (angle % 360 + 360) % 360;
   const angleDistance = (first, second) => Math.abs(((first - second + 540) % 360) - 180);
+  const fogBlockThreshold = .38;
 
   function isGearGapOpen(gear) {
     return gear.frozenTime > 0 && gear.gapTime > 0;
@@ -355,6 +356,7 @@
     selectedNodeId = node.id;
     updateAlignedCount();
     announcement.textContent = `${node.label} selected. Flash its linked shutter with Space or F.`;
+    showFlashFeedback(`${node.label} SELECTED · SPACE / F TO FLASH`, "progress");
     return node;
   }
 
@@ -367,17 +369,10 @@
 
     selectedNodeId = node.id;
     updateAlignedCount();
-    if (node.requiresProximity) {
-      const distance = Math.hypot(
-        player.x * width - node.x * width,
-        player.y * height - node.y * height
-      );
-      const range = Math.max(shutter.radius * deviceScale() + playerRadius() + 14, 42);
-      if (distance > range) {
-        announcement.textContent = `${node.label} is on the far side. Move close to its jade table to flash it.`;
-        showFlashFeedback(`${node.label} FAR SIDE · MOVE CLOSER TO FLASH`, "miss");
-        return false;
-      }
+    if (fogObscurationAt(node.x * width, node.y * height) >= fogBlockThreshold) {
+      announcement.textContent = `${node.label} is obscured by drifting fog. Switch to the other node or wait for a clear view.`;
+      showFlashFeedback(`${node.label} BLOCKED BY FOG · SWITCH NODES OR WAIT`, "fog");
+      return false;
     }
     node.flash = 1;
     shutter.flash = 1;

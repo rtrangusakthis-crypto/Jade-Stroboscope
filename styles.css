@@ -282,6 +282,10 @@ h1 em, h2 em { color: var(--jade); font-weight: 400; }
   border-color: rgb(190 231 167 / 58%);
   color: #cde0b0;
 }
+.puzzle-controls > .flash-feedback[data-kind="fog"] {
+  border-color: rgb(185 205 185 / 62%);
+  color: #d3ddce;
+}
 .puzzle-controls > .flash-feedback[data-kind="complete"] {
   border-color: rgb(190 231 167 / 72%);
   color: #e2f0cf;
