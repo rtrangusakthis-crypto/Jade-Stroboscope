@@ -4,14 +4,14 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101b18">
-    <meta name="description" content="Catch jade fireflies in a moonlit imperial garden.">
+    <meta name="description" content="Align the ancient gears and shutters of a moonlit imperial garden.">
     <title>Jade Stroboscope</title>
     <link rel="stylesheet" href="styles.css">
     <script src="game.js" defer></script>
   </head>
   <body>
     <main class="game-shell" aria-label="Jade Stroboscope game">
-      <canvas id="garden" aria-label="A moonlit imperial garden filled with fireflies"></canvas>
+      <canvas id="garden" aria-label="A moonlit garden with interactive gears and shutter discs"></canvas>
 
       <header class="masthead" aria-label="Game title">
         <span class="seal" aria-hidden="true">J</span>
@@ -19,30 +19,61 @@
       </header>
 
       <section class="title-screen" id="title-screen" aria-labelledby="game-title">
-        <p class="eyebrow"><span></span> A MOONLIT GARDEN GAME <span></span></p>
+        <p class="eyebrow"><span></span> A MOONLIT GARDEN PUZZLE <span></span></p>
         <h1 id="game-title">Jade <em>Stroboscope</em></h1>
-        <p class="intro">The garden is waking. Gather its wandering lights<br class="desktop-break"> before the last bell of the night.</p>
+        <p class="intro">Set the old gears and shutter discs in harmony<br class="desktop-break"> to awaken the imperial garden.</p>
         <button class="start-button" id="start-button" type="button">
-          <span>Begin the night</span><span class="button-arrow" aria-hidden="true">↗</span>
+          <span>Enter the garden</span><span class="button-arrow" aria-hidden="true">↗</span>
         </button>
-        <p class="how-to"><span class="mouse-icon" aria-hidden="true"></span> TAP OR CLICK THE FIREFLIES TO GATHER THEM</p>
+        <p class="how-to"><span class="mouse-icon" aria-hidden="true"></span> ROTATE EACH DISC TO MATCH ITS GOLD INDICATOR</p>
       </section>
 
       <section class="game-hud" id="game-hud" aria-label="Game status" hidden>
-        <div class="hud-stat"><span class="hud-label">GATHERED</span><strong id="score">00</strong></div>
+        <div class="hud-stat hud-stage"><span class="hud-label" id="stage-name">STAGE 1</span><strong id="stage-number">01 / 02</strong></div>
+        <div class="hud-stat hud-align"><span class="hud-label">ALIGNED</span><strong id="aligned-count">0 / 5</strong></div>
         <div class="timer-wrap">
-          <span class="hud-label">UNTIL FIRST LIGHT</span>
+          <span class="hud-label">TIME REMAINING</span>
           <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
         </div>
         <div class="hud-stat hud-time"><span class="hud-label">TIME</span><strong id="time">45</strong></div>
+        <div class="hud-stat hud-score"><span class="hud-label">SCORE</span><strong id="score">0000</strong></div>
       </section>
 
-      <section class="end-screen" id="end-screen" aria-labelledby="end-title" hidden>
-        <p class="eyebrow"><span></span> THE NIGHT IS COMPLETE <span></span></p>
-        <h2 id="end-title">A garden <em>remembered.</em></h2>
-        <p class="intro">You gathered <strong id="final-score">0</strong> little lights.</p>
+      <section class="puzzle-controls" id="puzzle-controls" aria-label="Rotate gears and shutters" hidden>
+        <p>TURN THE MECHANISM <span>·</span> MATCH THE GOLD MARKS</p>
+        <div class="control-buttons">
+          <button type="button" data-device="gear-a" aria-label="Rotate gear one clockwise"><span>GEAR I</span><strong>↻</strong></button>
+          <button type="button" data-device="gear-b" aria-label="Rotate gear two clockwise"><span>GEAR II</span><strong>↻</strong></button>
+          <button type="button" data-device="gear-c" aria-label="Rotate gear three clockwise"><span>GEAR III</span><strong>↻</strong></button>
+          <button type="button" data-device="shutter-a" aria-label="Rotate shutter one clockwise"><span>SHUTTER I</span><strong>↻</strong></button>
+          <button type="button" data-device="shutter-b" aria-label="Rotate shutter two clockwise"><span>SHUTTER II</span><strong>↻</strong></button>
+        </div>
+      </section>
+
+      <section class="end-screen" id="level-complete-screen" aria-labelledby="level-complete-title" hidden>
+        <p class="eyebrow"><span></span> MECHANISM ALIGNED <span></span></p>
+        <h2 id="level-complete-title">The garden <em>stirs.</em></h2>
+        <p class="intro">Stage complete <span class="score-line">·</span> Score <strong id="level-score">0</strong></p>
+        <button class="start-button" id="next-level-button" type="button">
+          <span>Enter the inner court</span><span class="button-arrow" aria-hidden="true">↗</span>
+        </button>
+      </section>
+
+      <section class="end-screen" id="win-screen" aria-labelledby="win-title" hidden>
+        <p class="eyebrow"><span></span> BOTH STAGES COMPLETE <span></span></p>
+        <h2 id="win-title">The jade court <em>awakens.</em></h2>
+        <p class="intro">A perfect harmony. Final score <strong id="win-score">0</strong></p>
         <button class="start-button" id="play-again-button" type="button">
-          <span>Wander again</span><span class="button-arrow" aria-hidden="true">↗</span>
+          <span>Play again</span><span class="button-arrow" aria-hidden="true">↗</span>
+        </button>
+      </section>
+
+      <section class="end-screen" id="lose-screen" aria-labelledby="lose-title" hidden>
+        <p class="eyebrow"><span></span> THE NIGHT HAS PASSED <span></span></p>
+        <h2 id="lose-title">The light <em>fades.</em></h2>
+        <p class="intro">The mechanism needs more time. Score <strong id="lose-score">0</strong></p>
+        <button class="start-button" id="retry-button" type="button">
+          <span>Try again</span><span class="button-arrow" aria-hidden="true">↗</span>
         </button>
       </section>
 

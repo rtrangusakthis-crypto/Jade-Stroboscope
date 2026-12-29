@@ -3,27 +3,91 @@
 
   const canvas = document.querySelector("#garden");
   const ctx = canvas.getContext("2d");
-  const titleScreen = document.querySelector("#title-screen");
-  const endScreen = document.querySelector("#end-screen");
+  const screens = {
+    title: document.querySelector("#title-screen"),
+    levelComplete: document.querySelector("#level-complete-screen"),
+    win: document.querySelector("#win-screen"),
+    lose: document.querySelector("#lose-screen")
+  };
   const hud = document.querySelector("#game-hud");
+  const controls = document.querySelector("#puzzle-controls");
   const scoreLabel = document.querySelector("#score");
+  const alignedLabel = document.querySelector("#aligned-count");
+  const stageNameLabel = document.querySelector("#stage-name");
+  const stageNumberLabel = document.querySelector("#stage-number");
   const timeLabel = document.querySelector("#time");
   const timerFill = document.querySelector("#timer-fill");
   const announcement = document.querySelector("#game-announcement");
-  const roundLength = 45;
-  const fireflies = [];
+  const levels = [
+    {
+      name: "Moon Gate",
+      timerSeconds: 95,
+      score: { completion: 500, timeBonusPerSecond: 8, movePenalty: 5 },
+      gears: [
+        { id: "gear-a", label: "GEAR I", x: .32, y: .49, radius: 34, teeth: 12, startAngle: 30, targetAngle: 120 },
+        { id: "gear-b", label: "GEAR II", x: .5, y: .49, radius: 37, teeth: 14, startAngle: 300, targetAngle: 60 },
+        { id: "gear-c", label: "GEAR III", x: .68, y: .49, radius: 34, teeth: 12, startAngle: 210, targetAngle: 300 }
+      ],
+      shutterDiscs: [
+        { id: "shutter-a", label: "SHUTTER I", x: .4, y: .67, radius: 26, blades: 3, startAngle: 0, targetAngle: 120 },
+        { id: "shutter-b", label: "SHUTTER II", x: .6, y: .67, radius: 26, blades: 4, startAngle: 300, targetAngle: 60 }
+      ],
+      targetIndicators: [
+        { targetId: "gear-a", x: .32, y: .49 },
+        { targetId: "gear-b", x: .5, y: .49 },
+        { targetId: "gear-c", x: .68, y: .49 },
+        { targetId: "shutter-a", x: .4, y: .67 },
+        { targetId: "shutter-b", x: .6, y: .67 }
+      ],
+      counterweightPaths: [
+        { id: "left-weight", speed: .12, points: [{ x: .2, y: .3 }, { x: .2, y: .44 }, { x: .24, y: .57 }] },
+        { id: "right-weight", speed: .16, points: [{ x: .8, y: .3 }, { x: .8, y: .43 }, { x: .76, y: .57 }] }
+      ],
+      fog: { density: .42, opacity: .14, drift: .018, color: "#b3c5a1" }
+    },
+    {
+      name: "Jade Observatory",
+      timerSeconds: 80,
+      score: { completion: 900, timeBonusPerSecond: 12, movePenalty: 8 },
+      gears: [
+        { id: "gear-a", label: "GEAR I", x: .3, y: .47, radius: 34, teeth: 12, startAngle: 270, targetAngle: 60 },
+        { id: "gear-b", label: "GEAR II", x: .5, y: .47, radius: 39, teeth: 16, startAngle: 60, targetAngle: 150 },
+        { id: "gear-c", label: "GEAR III", x: .7, y: .47, radius: 34, teeth: 12, startAngle: 330, targetAngle: 120 }
+      ],
+      shutterDiscs: [
+        { id: "shutter-a", label: "SHUTTER I", x: .4, y: .66, radius: 27, blades: 4, startAngle: 210, targetAngle: 0 },
+        { id: "shutter-b", label: "SHUTTER II", x: .6, y: .66, radius: 27, blades: 5, startAngle: 90, targetAngle: 210 }
+      ],
+      targetIndicators: [
+        { targetId: "gear-a", x: .3, y: .47 },
+        { targetId: "gear-b", x: .5, y: .47 },
+        { targetId: "gear-c", x: .7, y: .47 },
+        { targetId: "shutter-a", x: .4, y: .66 },
+        { targetId: "shutter-b", x: .6, y: .66 }
+      ],
+      counterweightPaths: [
+        { id: "left-weight", speed: .2, points: [{ x: .17, y: .28 }, { x: .22, y: .39 }, { x: .19, y: .56 }, { x: .25, y: .61 }] },
+        { id: "right-weight", speed: .24, points: [{ x: .83, y: .28 }, { x: .78, y: .4 }, { x: .81, y: .55 }, { x: .75, y: .61 }] }
+      ],
+      fog: { density: .76, opacity: .23, drift: .038, color: "#a9c2aa" }
+    }
+  ];
   const motes = [];
   let width = 0;
   let height = 0;
   let pixelRatio = 1;
   let state = "title";
+  let stageIndex = 0;
+  let activeLevel = levels[0];
+  let runtime = { gears: [], shutters: [] };
   let score = 0;
-  let remaining = roundLength;
+  let remaining = activeLevel.timerSeconds;
   let previousTime = 0;
   let elapsed = 0;
-  let lastAnnouncement = 0;
+  let moves = 0;
 
-  const random = (min, max) => min + Math.random() * (max - min);
+  const normalizeAngle = angle => (angle % 360 + 360) % 360;
+  const angleDistance = (first, second) => Math.abs(((first - second + 540) % 360) - 180);
 
   function resize() {
     const bounds = canvas.getBoundingClientRect();
@@ -35,42 +99,92 @@
     ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   }
 
-  function createFirefly() {
-    return {
-      x: random(.12, .88),
-      y: random(.37, .68),
-      phase: random(0, Math.PI * 2),
-      speed: random(.025, .065),
-      drift: random(.008, .024),
-      radius: random(3, 5),
-      direction: Math.random() < .5 ? -1 : 1,
-      turn: random(1.3, 4)
+  function showState(nextState) {
+    state = nextState;
+    for (const [name, screen] of Object.entries(screens)) {
+      screen.hidden = name !== nextState;
+    }
+    const isPlaying = nextState === "playing";
+    hud.hidden = !isPlaying;
+    controls.hidden = !isPlaying;
+  }
+
+  function loadStage() {
+    activeLevel = levels[stageIndex];
+    runtime = {
+      gears: activeLevel.gears.map(device => ({ ...device, angle: device.startAngle })),
+      shutters: activeLevel.shutterDiscs.map(device => ({ ...device, angle: device.startAngle }))
     };
+    remaining = activeLevel.timerSeconds;
+    moves = 0;
+    stageNameLabel.textContent = activeLevel.name.toUpperCase();
+    stageNumberLabel.textContent = `${String(stageIndex + 1).padStart(2, "0")} / ${String(levels.length).padStart(2, "0")}`;
+    timeLabel.textContent = String(remaining);
+    timerFill.style.transform = "scaleX(1)";
+    scoreLabel.textContent = String(score).padStart(4, "0");
+    updateAlignedCount();
   }
 
   function startGame() {
+    stageIndex = 0;
     score = 0;
-    remaining = roundLength;
     elapsed = 0;
-    lastAnnouncement = 0;
-    fireflies.length = 0;
-    for (let i = 0; i < 13; i++) fireflies.push(createFirefly());
-    scoreLabel.textContent = "00";
-    timeLabel.textContent = String(roundLength);
-    timerFill.style.transform = "scaleX(1)";
-    titleScreen.hidden = true;
-    endScreen.hidden = true;
-    hud.hidden = false;
-    state = "playing";
-    announcement.textContent = "The garden is open. Tap or click fireflies to gather them.";
+    loadStage();
+    showState("playing");
+    announcement.textContent = `Stage one, ${activeLevel.name}. Rotate each gear and shutter until all five gold indicators align.`;
   }
 
-  function finishGame() {
-    state = "finished";
-    hud.hidden = true;
-    endScreen.hidden = false;
-    document.querySelector("#final-score").textContent = String(score);
-    announcement.textContent = `The night is complete. You gathered ${score} fireflies.`;
+  function alignedDevices() {
+    return [...runtime.gears, ...runtime.shutters].filter(device => angleDistance(device.angle, device.targetAngle) < 1);
+  }
+
+  function updateAlignedCount() {
+    alignedLabel.textContent = `${alignedDevices().length} / ${runtime.gears.length + runtime.shutters.length}`;
+  }
+
+  function finishStage() {
+    const award = Math.max(0,
+      activeLevel.score.completion
+      + Math.floor(remaining) * activeLevel.score.timeBonusPerSecond
+      - moves * activeLevel.score.movePenalty
+    );
+    score += award;
+
+    if (stageIndex === levels.length - 1) {
+      document.querySelector("#win-score").textContent = String(score);
+      showState("win");
+      announcement.textContent = `Both stages complete. Final score ${score}. The jade court awakens.`;
+      return;
+    }
+
+    document.querySelector("#level-score").textContent = String(award);
+    showState("levelComplete");
+    announcement.textContent = `${activeLevel.name} aligned. You earned ${award} points. Continue to the inner court.`;
+  }
+
+  function loseGame() {
+    document.querySelector("#lose-score").textContent = String(score);
+    showState("lose");
+    announcement.textContent = `Time expired. Your score is ${score}. Try the mechanism again.`;
+  }
+
+  function continueToNextStage() {
+    stageIndex++;
+    loadStage();
+    showState("playing");
+    announcement.textContent = `Stage two, ${activeLevel.name}. Align all five gold indicators before time runs out.`;
+  }
+
+  function rotateDevice(id) {
+    if (state !== "playing") return;
+    const device = [...runtime.gears, ...runtime.shutters].find(item => item.id === id);
+    if (!device) return;
+
+    device.angle = normalizeAngle(device.angle + 30);
+    moves++;
+    updateAlignedCount();
+    announcement.textContent = `${device.label} ${angleDistance(device.angle, device.targetAngle) < 1 ? "aligned" : "rotated"}. ${alignedDevices().length} of 5 aligned.`;
+    if (alignedDevices().length === runtime.gears.length + runtime.shutters.length) finishStage();
   }
 
   function update(dt) {
@@ -78,17 +192,8 @@
     if (state === "playing") {
       remaining = Math.max(0, remaining - dt);
       timeLabel.textContent = String(Math.ceil(remaining));
-      timerFill.style.transform = `scaleX(${remaining / roundLength})`;
-      if (remaining === 0) finishGame();
-    }
-
-    for (const fly of fireflies) {
-      fly.phase += dt * fly.turn;
-      fly.x += Math.sin(fly.phase * .63) * fly.speed * dt * fly.direction;
-      fly.y += Math.cos(fly.phase) * fly.drift * dt;
-      if (fly.x < .1 || fly.x > .9) fly.direction *= -1;
-      fly.x = Math.max(.1, Math.min(.9, fly.x));
-      fly.y = Math.max(.32, Math.min(.71, fly.y));
+      timerFill.style.transform = `scaleX(${remaining / activeLevel.timerSeconds})`;
+      if (remaining === 0) loseGame();
     }
 
     for (let i = motes.length - 1; i >= 0; i--) {
@@ -282,23 +387,187 @@
     return (35 + (index % 4) * 9) * scale;
   }
 
-  function drawFirefly(fly) {
-    const x = fly.x * width;
-    const y = fly.y * height;
-    const pulse = .55 + .45 * Math.sin(elapsed * 4 + fly.phase);
-    const radius = fly.radius * Math.max(.75, Math.min(width / 900, height / 600));
-    const glow = ctx.createRadialGradient(x, y, 0, x, y, radius * (4 + pulse * 2));
-    glow.addColorStop(0, `rgba(202, 241, 150, ${.6 + pulse * .3})`);
-    glow.addColorStop(.2, `rgba(163, 219, 131, ${.26 + pulse * .17})`);
-    glow.addColorStop(1, "rgba(163, 219, 131, 0)");
-    ctx.fillStyle = glow;
+  function drawFog() {
+    const fog = activeLevel.fog;
+    const color = fog.color.match(/[a-f\d]{2}/gi).map(value => parseInt(value, 16)).join(",");
+    const layers = Math.round(fog.density * 11);
+    for (let i = 0; i < layers; i++) {
+      const baseX = ((i * .618 + stageIndex * .23) % 1) * width;
+      const drift = Math.sin(elapsed * fog.drift + i * 2.3) * width * .035;
+      const x = baseX + drift;
+      const y = height * (.38 + ((i * .37) % .42));
+      const radius = width * (.12 + (i % 3) * .035);
+      const haze = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      haze.addColorStop(0, `rgba(${color},${fog.opacity})`);
+      haze.addColorStop(1, `rgba(${color},0)`);
+      ctx.fillStyle = haze;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    }
+  }
+
+  function drawCounterweights() {
+    for (let index = 0; index < activeLevel.counterweightPaths.length; index++) {
+      const path = activeLevel.counterweightPaths[index];
+      const points = path.points.map(point => ({ x: point.x * width, y: point.y * height }));
+      ctx.strokeStyle = "rgba(215, 189, 133, .45)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 5]);
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const phase = (elapsed * path.speed + index * .43) % 1;
+      const progress = Number.isFinite(phase) ? (phase + 1) % 1 : 0;
+      const segment = progress * (points.length - 1);
+      const pointIndex = Math.min(Math.floor(segment), points.length - 2);
+      const mix = segment - pointIndex;
+      const from = points[pointIndex];
+      const to = points[Math.min(pointIndex + 1, points.length - 1)];
+      const x = from.x + (to.x - from.x) * mix;
+      const y = from.y + (to.y - from.y) * mix;
+      ctx.fillStyle = "rgba(18, 27, 21, .9)";
+      ctx.strokeStyle = "#d7bd85";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#e9d8a6";
+      ctx.beginPath();
+      ctx.arc(x, y, 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function targetFor(device) {
+    const indicator = activeLevel.targetIndicators.find(item => item.targetId === device.id);
+    const angle = (device.targetAngle - 90) * Math.PI / 180;
+    const radius = device.radius * deviceScale() + 8;
+    return {
+      x: (indicator ? indicator.x : device.x) * width + Math.cos(angle) * radius,
+      y: (indicator ? indicator.y : device.y) * height + Math.sin(angle) * radius,
+      angle
+    };
+  }
+
+  function deviceScale() {
+    return Math.max(.72, Math.min(1.15, Math.min(width / 900, height / 650)));
+  }
+
+  function drawTargetIndicator(device) {
+    const target = targetFor(device);
+    const aligned = angleDistance(device.angle, device.targetAngle) < 1;
+    ctx.save();
+    ctx.translate(target.x, target.y);
+    ctx.rotate(target.angle);
+    ctx.fillStyle = aligned ? "#b6d5aa" : "#e4c77e";
+    ctx.shadowColor = ctx.fillStyle;
+    ctx.shadowBlur = 9;
     ctx.beginPath();
-    ctx.arc(x, y, radius * (4 + pulse * 2), 0, Math.PI * 2);
+    ctx.moveTo(0, -6);
+    ctx.lineTo(5, 5);
+    ctx.lineTo(-5, 5);
+    ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = `rgba(236, 249, 194, ${.75 + pulse * .25})`;
+    ctx.restore();
+  }
+
+  function drawGear(gear) {
+    const x = gear.x * width;
+    const y = gear.y * height;
+    const radius = gear.radius * deviceScale();
+    const rotation = (gear.angle - 90) * Math.PI / 180;
+    const aligned = angleDistance(gear.angle, gear.targetAngle) < 1;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
     ctx.beginPath();
-    ctx.arc(x, y, radius * (.68 + pulse * .28), 0, Math.PI * 2);
+    for (let i = 0; i < gear.teeth * 4; i++) {
+      const toothPhase = i % 4;
+      const toothRadius = toothPhase === 1 || toothPhase === 2 ? radius : radius * .82;
+      const angle = i * Math.PI * 2 / (gear.teeth * 4);
+      const px = Math.cos(angle) * toothRadius;
+      const py = Math.sin(angle) * toothRadius;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = aligned ? "#899c70" : "#657354";
+    ctx.strokeStyle = aligned ? "#c4d2a0" : "#c0ad7b";
+    ctx.lineWidth = 2;
     ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * .61, 0, Math.PI * 2);
+    ctx.fillStyle = "#27372d";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(224, 206, 160, .52)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -radius * .48);
+    ctx.strokeStyle = "#e9d9a9";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * .1, 0, Math.PI * 2);
+    ctx.fillStyle = "#e9d9a9";
+    ctx.fill();
+    ctx.restore();
+
+    drawTargetIndicator(gear);
+    drawDeviceLabel(gear, y + radius + 16 * deviceScale());
+  }
+
+  function drawShutter(shutter) {
+    const x = shutter.x * width;
+    const y = shutter.y * height;
+    const radius = shutter.radius * deviceScale();
+    const rotation = (shutter.angle - 90) * Math.PI / 180;
+    const aligned = angleDistance(shutter.angle, shutter.targetAngle) < 1;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rotation);
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fillStyle = aligned ? "#52674b" : "#3e5144";
+    ctx.fill();
+    ctx.strokeStyle = aligned ? "#c4d2a0" : "#c0ad7b";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    for (let blade = 0; blade < shutter.blades; blade++) {
+      const angle = blade * Math.PI * 2 / shutter.blades;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, radius * .87, angle + .17, angle + Math.PI * 2 / shutter.blades - .17);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(18, 28, 23, .79)";
+      ctx.fill();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * .22, 0, Math.PI * 2);
+    ctx.fillStyle = "#d8c38b";
+    ctx.fill();
+    ctx.restore();
+    drawTargetIndicator(shutter);
+    drawDeviceLabel(shutter, y + radius + 15 * deviceScale());
+  }
+
+  function drawDeviceLabel(device, y) {
+    ctx.fillStyle = angleDistance(device.angle, device.targetAngle) < 1 ? "#cde0b0" : "rgba(239, 230, 202, .84)";
+    ctx.font = `600 ${Math.max(7, 8 * deviceScale())}px "Segoe UI", sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(device.label, device.x * width, y);
+  }
+
+  function drawMechanism() {
+    for (const gear of runtime.gears) drawGear(gear);
+    for (const shutter of runtime.shutters) drawShutter(shutter);
   }
 
   function drawMotes() {
@@ -315,61 +584,62 @@
   function render() {
     ctx.clearRect(0, 0, width, height);
     drawBackground();
-    for (const fly of fireflies) drawFirefly(fly);
+    drawFog();
+    drawCounterweights();
+    drawMechanism();
     drawMotes();
   }
 
   function frame(timestamp) {
-    const dt = previousTime ? Math.min((timestamp - previousTime) / 1000, .05) : 0;
+    const dt = previousTime && Number.isFinite(timestamp)
+      ? Math.max(0, Math.min((timestamp - previousTime) / 1000, .05))
+      : 0;
     previousTime = timestamp;
     update(dt);
     render();
     requestAnimationFrame(frame);
   }
 
-  function gatherAt(event) {
+  function rotateAt(event) {
     if (state !== "playing") return;
     const bounds = canvas.getBoundingClientRect();
-    const px = (event.clientX - bounds.left) / bounds.width;
-    const py = (event.clientY - bounds.top) / bounds.height;
-    const hitRadius = Math.max(24 / width, 26 / height);
-    let nearestIndex = -1;
+    const px = event.clientX - bounds.left;
+    const py = event.clientY - bounds.top;
+    let nearestId = null;
     let nearestDistance = Infinity;
 
-    for (let i = 0; i < fireflies.length; i++) {
-      const fly = fireflies[i];
-      const dx = (fly.x - px) * width;
-      const dy = (fly.y - py) * height;
+    for (const device of [...runtime.gears, ...runtime.shutters]) {
+      const dx = device.x * width - px;
+      const dy = device.y * height - py;
       const distance = Math.hypot(dx, dy);
-      if (distance < Math.max(28, hitRadius * width) && distance < nearestDistance) {
+      const hitRadius = Math.max(device.radius * deviceScale() + 13, 30);
+      if (distance < hitRadius && distance < nearestDistance) {
         nearestDistance = distance;
-        nearestIndex = i;
+        nearestId = device.id;
       }
     }
 
-    if (nearestIndex < 0) return;
-    const caught = fireflies.splice(nearestIndex, 1)[0];
-    score++;
-    scoreLabel.textContent = String(score).padStart(2, "0");
+    if (!nearestId) return;
+    rotateDevice(nearestId);
     motes.push(...Array.from({ length: 8 }, () => ({
-      x: caught.x * width,
-      y: caught.y * height,
-      vx: random(-45, 45),
-      vy: random(-70, 10),
-      life: random(.35, .7)
+      x: px,
+      y: py,
+      vx: (Math.random() - .5) * 90,
+      vy: -Math.random() * 70,
+      life: .45 + Math.random() * .25
     })));
-    fireflies.push(createFirefly());
-    if (score - lastAnnouncement >= 5) {
-      lastAnnouncement = score;
-      announcement.textContent = `${score} fireflies gathered.`;
-    }
   }
 
   document.querySelector("#start-button").addEventListener("click", startGame);
+  document.querySelector("#next-level-button").addEventListener("click", continueToNextStage);
   document.querySelector("#play-again-button").addEventListener("click", startGame);
-  canvas.addEventListener("pointerdown", gatherAt);
+  document.querySelector("#retry-button").addEventListener("click", startGame);
+  controls.addEventListener("click", event => {
+    const button = event.target.closest("[data-device]");
+    if (button) rotateDevice(button.dataset.device);
+  });
+  canvas.addEventListener("pointerdown", rotateAt);
   window.addEventListener("resize", resize);
-  for (let i = 0; i < 13; i++) fireflies.push(createFirefly());
   resize();
   requestAnimationFrame(frame);
 })();
