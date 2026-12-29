@@ -24,7 +24,7 @@
       <section class="title-screen" id="title-screen" aria-labelledby="game-title">
         <p class="eyebrow"><span></span> A MOONLIT GARDEN PUZZLE <span></span></p>
         <h1 id="game-title">Jade <em>Stroboscope</em></h1>
-        <p class="intro">Align the gears and shutters, then flash a jade node<br class="desktop-break"> to freeze its gear and reveal a safe crossing gap.</p>
+        <p class="intro">Align the shutters, flash their jade nodes,<br class="desktop-break"> then reach each open safe gap.</p>
         <button class="start-button" id="start-button" type="button">
           <span>Enter the garden</span><span class="button-arrow" aria-hidden="true">↗</span>
         </button>
@@ -34,6 +34,10 @@
       <section class="game-hud" id="game-hud" aria-label="Game status" hidden>
         <div class="hud-stat hud-stage"><span class="hud-label" id="stage-name">STAGE 1</span><strong id="stage-number">01 / 02</strong></div>
         <div class="hud-stat hud-align"><span class="hud-label">ALIGNED</span><strong id="aligned-count">0 / 5</strong></div>
+        <div class="gap-progress" id="gap-progress" role="progressbar" aria-label="Safe gaps reached" aria-valuemin="0" aria-valuemax="2" aria-valuenow="0" aria-valuetext="0 of 2 safe gaps reached">
+          <div class="gap-progress-label"><span class="hud-label">SAFE GAPS</span><span id="gap-count">0 / 2</span></div>
+          <div class="gap-progress-track"><div class="gap-progress-fill" id="gap-progress-fill"></div></div>
+        </div>
         <div class="timer-wrap">
           <span class="hud-label">TIME REMAINING</span>
           <div class="timer-track"><div class="timer-fill" id="timer-fill"></div></div>
@@ -45,7 +49,7 @@
       <section class="puzzle-controls" id="puzzle-controls" aria-label="Rotate gears and shutters" hidden>
         <p>MOVE: WASD / ARROWS <span>·</span> SELECT NODE: 1 / 2</p>
         <p class="control-subhint">CLICK NODE OR SPACE / F TO FLASH <span>·</span> E NEAR TABLE</p>
-        <p class="crossing-hint">CROSS THROUGH A GREEN GAP ONLY WHILE ITS GEAR IS FROZEN</p>
+        <p class="crossing-hint">ALIGN SHUTTER · FLASH NODE · REACH THE OPEN GREEN GAP</p>
         <div class="control-buttons">
           <button type="button" data-device="gear-a" aria-label="Rotate gear one clockwise"><span>GEAR I</span><strong>↻</strong></button>
           <button type="button" data-device="gear-b" aria-label="Rotate gear two clockwise"><span>GEAR II</span><strong>↻</strong></button>
@@ -53,6 +57,7 @@
           <button type="button" data-device="shutter-a" aria-label="Rotate shutter one clockwise"><span>SHUTTER I</span><strong>↻</strong></button>
           <button type="button" data-device="shutter-b" aria-label="Rotate shutter two clockwise"><span>SHUTTER II</span><strong>↻</strong></button>
         </div>
+        <p class="flash-feedback" id="flash-feedback" aria-hidden="true" hidden></p>
       </section>
 
       <section class="end-screen" id="level-complete-screen" aria-labelledby="level-complete-title" hidden>

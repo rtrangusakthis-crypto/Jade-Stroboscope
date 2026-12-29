@@ -20,6 +20,10 @@
   const timeLabel = document.querySelector("#time");
   const timerFill = document.querySelector("#timer-fill");
   const announcement = document.querySelector("#game-announcement");
+  const gapProgress = document.querySelector("#gap-progress");
+  const gapCountLabel = document.querySelector("#gap-count");
+  const gapProgressFill = document.querySelector("#gap-progress-fill");
+  const flashFeedback = document.querySelector("#flash-feedback");
   const levels = [
     {
       name: "Moon Gate",
@@ -105,6 +109,8 @@
   let previousTime = 0;
   let elapsed = 0;
   let moves = 0;
+  let reachedGapIds = new Set();
+  let flashFeedbackRemaining = 0;
 
   const normalizeAngle = angle => (angle % 360 + 360) % 360;
   const angleDistance = (first, second) => Math.abs(((first - second + 540) % 360) - 180);
@@ -151,6 +157,8 @@
       player.vy = 0;
       nearbyShutterId = null;
       interactionPrompt.hidden = true;
+      flashFeedback.hidden = true;
+      flashFeedbackRemaining = 0;
     }
   }
 
@@ -169,6 +177,10 @@
       nodes: activeLevel.stroboscopeNodes.map(node => ({ ...node, flash: 0 })),
       targetIndicators: activeLevel.targetIndicators.map(indicator => ({ ...indicator }))
     };
+    reachedGapIds = new Set();
+    flashFeedbackRemaining = 0;
+    flashFeedback.hidden = true;
+    updateGapProgressIndicator();
     for (const button of controls.querySelectorAll('[data-device^="gear-"]')) {
       button.hidden = !runtime.gears.some(gear => gear.id === button.dataset.device);
     }
@@ -229,6 +241,40 @@
     return [...runtime.gears, ...runtime.shutters].filter(device => angleDistance(device.angle, device.targetAngle) < 1);
   }
 
+  function requiredGapGears() {
+    const linkedGearIds = new Set(runtime.nodes.map(node => node.gearId).filter(Boolean));
+    return runtime.gears.filter(gear => linkedGearIds.has(gear.id));
+  }
+
+  function updateGapProgressIndicator() {
+    const total = requiredGapGears().length;
+    const reached = Math.min(reachedGapIds.size, total);
+    gapCountLabel.textContent = `${reached} / ${total}`;
+    gapProgress.setAttribute("aria-valuemax", String(total));
+    gapProgress.setAttribute("aria-valuenow", String(reached));
+    gapProgress.setAttribute("aria-valuetext", `${reached} of ${total} safe gaps reached`);
+    gapProgressFill.style.transform = `scaleX(${total ? reached / total : 1})`;
+  }
+
+  function showFlashFeedback(message, kind) {
+    flashFeedback.textContent = message;
+    flashFeedback.dataset.kind = kind;
+    flashFeedback.hidden = false;
+    flashFeedbackRemaining = 2.4;
+  }
+
+  function tryFinishStage() {
+    if (state !== "playing" || alignedDevices().length !== runtime.gears.length + runtime.shutters.length) return;
+    const totalGaps = requiredGapGears().length;
+    if (reachedGapIds.size < totalGaps) {
+      const progress = `${reachedGapIds.size} of ${totalGaps}`;
+      announcement.textContent = `All devices are aligned. Reach the required safe gaps (${progress}) to complete the stage.`;
+      showFlashFeedback(`ALIGNED · REACH SAFE GAPS ${progress}`, "progress");
+      return;
+    }
+    finishStage();
+  }
+
   function updateAlignedCount() {
     alignedLabel.textContent = `${alignedDevices().length} / ${runtime.gears.length + runtime.shutters.length}`;
     const nodeStates = runtime.nodes.map(node => {
@@ -241,7 +287,8 @@
     const gapStates = runtime.gears.map(gear =>
       `${gear.label} gap ${isGearGapOpen(gear) ? "open, cross now" : "locked"}`
     );
-    const deviceStates = [...nodeStates, ...gapStates].join("; ");
+    const progressState = `safe gaps reached ${reachedGapIds.size} of ${requiredGapGears().length}`;
+    const deviceStates = [...nodeStates, ...gapStates, progressState].join("; ");
     canvas.setAttribute(
       "aria-label",
       `A moonlit garden with gears, shutters, and stroboscope nodes. ${deviceStates}.`
@@ -312,12 +359,14 @@
     updateAlignedCount();
     if (angleDistance(shutter.angle, shutter.targetAngle) >= 1) {
       announcement.textContent = `${shutter.label} missed ${node.label}. Aim at ${shutter.targetAngle} degrees before flashing again.`;
+      showFlashFeedback(`${shutter.label} MISSED · ALIGN TO ${shutter.targetAngle}°`, "miss");
       return;
     }
 
     const gear = runtime.gears.find(item => item.id === node.gearId);
     if (!gear) {
       announcement.textContent = `${node.label} has no linked gear.`;
+      showFlashFeedback(`${node.label} HAS NO LINKED GEAR`, "miss");
       return;
     }
     const dx = player.x * width - gear.x * width;
@@ -327,6 +376,7 @@
     gear.gapTime = gear.freezeDuration;
     updateAlignedCount();
     announcement.textContent = `${shutter.label} hit ${node.label}. ${gear.label} is frozen; its safe boarding gap is open.`;
+    showFlashFeedback(`${gear.label} FROZEN · SAFE GAP OPEN`, "success");
   }
 
   function flashSelectedNode() {
@@ -337,9 +387,7 @@
     if (!shutter || state !== "playing") return;
     rotateDevice(shutter.id, true);
     flashNode(shutter.nodeId);
-    if (state === "playing" && alignedDevices().length === runtime.gears.length + runtime.shutters.length) {
-      finishStage();
-    }
+    tryFinishStage();
   }
 
   function finishStage() {
@@ -384,7 +432,7 @@
     moves++;
     updateAlignedCount();
     announcement.textContent = `${device.label} ${angleDistance(device.angle, device.targetAngle) < 1 ? "aligned" : "rotated"}. ${alignedDevices().length} of ${runtime.gears.length + runtime.shutters.length} aligned.`;
-    if (!deferCompletion && alignedDevices().length === runtime.gears.length + runtime.shutters.length) finishStage();
+    if (!deferCompletion) tryFinishStage();
   }
 
   function update(dt) {
@@ -399,6 +447,10 @@
     }
     if (gapClosed) updateAlignedCount();
     updatePlayer(dt);
+    if (flashFeedbackRemaining > 0) {
+      flashFeedbackRemaining = Math.max(0, flashFeedbackRemaining - dt);
+      if (flashFeedbackRemaining === 0) flashFeedback.hidden = true;
+    }
     for (const node of runtime.nodes) node.flash = Math.max(0, node.flash - dt * 1.8);
     for (const shutter of runtime.shutters) shutter.flash = Math.max(0, shutter.flash - dt * 5);
     updateInteractionPrompt();
@@ -453,6 +505,31 @@
 
     if (horizontal) player.facing = Math.sign(horizontal);
     if (Math.hypot(player.vx, player.vy) > 5) player.walkTime += dt * 12;
+    trackSafeGapProgress();
+  }
+
+  function trackSafeGapProgress() {
+    const playerX = player.x * width;
+    const playerY = player.y * height;
+    const radius = playerRadius();
+    for (const gear of requiredGapGears()) {
+      if (reachedGapIds.has(gear.id)) continue;
+      const distance = Math.hypot(playerX - gear.x * width, playerY - gear.y * height);
+      const reachDistance = gear.radius * deviceScale() + radius;
+      if (distance > reachDistance || !isPlayerInGearPassage(gear, playerX, playerY, radius)) continue;
+
+      reachedGapIds.add(gear.id);
+      updateGapProgressIndicator();
+      updateAlignedCount();
+      const total = requiredGapGears().length;
+      announcement.textContent = `Safe gap reached at ${gear.label}. ${reachedGapIds.size} of ${total} reached.`;
+      showFlashFeedback(`${gear.label} GAP REACHED · ${reachedGapIds.size}/${total}`, "progress");
+      if (reachedGapIds.size === total) {
+        announcement.textContent = "All required safe gaps reached.";
+        showFlashFeedback("ALL REQUIRED SAFE GAPS REACHED", "complete");
+        tryFinishStage();
+      }
+    }
   }
 
   function resolvePlayerCollisions(x, y, playerSize, minX, maxX, minY, maxY) {
